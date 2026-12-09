@@ -187,6 +187,7 @@ class ApprovalTypesTest {
       assertThatThrownBy(() -> passkey(bad, "c2ln", "YXV0aA", "Y2xpZW50")).as("cred " + bad).isInstanceOf(IllegalArgumentException.class);
       assertThatThrownBy(() -> passkey("Y3JlZA", bad, "YXV0aA", "Y2xpZW50")).as("sig " + bad).isInstanceOf(IllegalArgumentException.class);
       assertThatThrownBy(() -> passkey("Y3JlZA", "c2ln", bad, "Y2xpZW50")).as("authData " + bad).isInstanceOf(IllegalArgumentException.class);
+      assertThatThrownBy(() -> passkey("Y3JlZA", "c2ln", "YXV0aA", bad)).as("clientData " + bad).isInstanceOf(IllegalArgumentException.class);
     }
   }
 }

@@ -154,6 +154,14 @@ class PluginManifestTest {
     }
     assertThatThrownBy(() -> new PluginManifest("p", "1.0.0", " ", "MIT", any, caps, List.of(), List.of(), List.of(), TosRisk.NONE, OBJ, NO_HC))
         .isInstanceOf(IllegalArgumentException.class);
+    assertThat(new PluginManifest("p", "1.0.0", "v".repeat(128), "L".repeat(128), any, caps, List.of(), List.of(), List.of(), TosRisk.NONE, OBJ, NO_HC))
+        .isNotNull();
+    assertThatThrownBy(() -> new PluginManifest("p", "1.0.0", "v".repeat(129), "MIT", any, caps, List.of(), List.of(), List.of(), TosRisk.NONE, OBJ, NO_HC))
+        .isInstanceOf(IllegalArgumentException.class);
+    for (String blank : new String[] {"", " "}) {
+      assertThatThrownBy(() -> new PluginManifest("p", "1.0.0", "v", blank, any, caps, List.of(), List.of(), List.of(), TosRisk.NONE, OBJ, NO_HC))
+          .as("license '" + blank + "'").isInstanceOf(IllegalArgumentException.class);
+    }
     assertThatThrownBy(() -> new PluginManifest("p", "1.0.0", "v", "L".repeat(129), any, caps, List.of(), List.of(), List.of(), TosRisk.NONE, OBJ, NO_HC))
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> new PluginManifest("p", "1.0.0", "v", "MIT", any, List.of(), List.of(), List.of(), List.of(), TosRisk.NONE, OBJ, NO_HC))
@@ -190,6 +198,10 @@ class PluginManifestTest {
     assertThatThrownBy(() -> manifest(any, caps, List.of(), List.of("network.egress"), List.of(), NO_HC))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("egress");
+    assertThatThrownBy(() -> manifest(any, caps, List.of(), List.of("network.egress:api"), List.of(), NO_HC))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("egress");
+    assertThat(manifest(any, caps, List.of(), List.of("network.egress:api"), List.of("api.example.com"), NO_HC)).isNotNull();
   }
 
   @Test

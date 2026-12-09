@@ -120,7 +120,7 @@ class GoldenBindingTest {
     ApprovalBinding b = v4("Lunch on Friday?", NONCE_V4);
     var m = BuddyJson.mapper();
     String json = m.writeValueAsString(b);
-    for (String bad : new String[] {"\"v\":2", "\"v\":0", "\"v\":-1", "\"v\":\"1\"", "\"v\":1.5"}) {
+    for (String bad : new String[] {"\"v\":2", "\"v\":0", "\"v\":-1", "\"v\":1.0", "\"v\":\"1\"", "\"v\":1.5"}) {
       String tampered = json.replace("\"v\":1", bad);
       assertThatThrownBy(() -> m.readValue(tampered, ApprovalBinding.class)).as(bad).isInstanceOf(RuntimeException.class);
     }

@@ -41,7 +41,8 @@ class PortTypesTest {
   @Test
   void deepLinkAllowList() {
     for (String ok : new String[] {"https://home.tailnet.ts.net/approvals/1", "buddyai:open?id=1", "whatsapp://send?phone=1",
-        "tel:+911234567890", "sms:+911234567890", "mailto:a@example.com"}) {
+        "tel:+911234567890", "sms:+911234567890", "mailto:a@example.com",
+        "HTTPS://home.tailnet.ts.net/x", "TEL:+911234567890", "BuddyAI:open", "Mailto:a@example.com"}) {
       assertThat(new NotificationAction("a", "l", ok).deepLink()).isEqualTo(ok);
     }
     for (String bad : new String[] {"http://home.example/x", "javascript:alert(1)", "ftp://x/y", "file:///etc/passwd",
