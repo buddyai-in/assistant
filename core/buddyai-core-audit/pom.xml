@@ -18,6 +18,10 @@
       <artifactId>buddyai-core-storage</artifactId>
     </dependency>
     <dependency>
+      <groupId>in.buddyai</groupId>
+      <artifactId>buddyai-common</artifactId>
+    </dependency>
+    <dependency>
       <groupId>org.jooq</groupId>
       <artifactId>jooq</artifactId>
     </dependency>
