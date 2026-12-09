@@ -19,7 +19,9 @@ $cache = $env:BUDDYAI_SQLITE_VEC_CACHE
 if (-not $cache) { $cache = Join-Path $HOME ".cache/buddyai-test/sqlite-vec/$version" }
 
 $arch = if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq 'Arm64') { 'aarch64' } else { 'x86_64' }
-$pattern = if ($All) { 'loadable-' } else { "loadable-windows-$arch\." }
+# CI runs this script with pwsh on every OS, so detect the OS (Windows PowerShell 5.1 lacks $IsWindows).
+$os = if ($PSVersionTable.PSVersion.Major -lt 6 -or $IsWindows) { 'windows' } elseif ($IsMacOS) { 'macos' } else { 'linux' }
+$pattern = if ($All) { 'loadable-' } else { "loadable-$os-$arch\." }
 
 New-Item -ItemType Directory -Force -Path $cache | Out-Null
 $status = 0
@@ -52,5 +54,5 @@ foreach ($line in $lines) {
   Move-Item -Force $tmp $target
   Write-Host "ok (fetched): $name"
 }
-if (-not $found) { [Console]::Error.WriteLine("no pinned archive for windows-$arch in $sums"); $status = 1 }
+if (-not $found) { [Console]::Error.WriteLine("no pinned archive for $os-$arch in $sums"); $status = 1 }
 exit $status
