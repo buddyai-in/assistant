@@ -81,3 +81,32 @@ CREATE TRIGGER audit_chain_head_no_delete BEFORE DELETE ON audit_chain_head
   FOR EACH ROW EXECUTE FUNCTION audit_reject_mutation();
 CREATE TRIGGER audit_chain_head_no_truncate BEFORE TRUNCATE ON audit_chain_head
   FOR EACH STATEMENT EXECUTE FUNCTION audit_reject_mutation();
+
+-- Counterparts of the SQLite BEFORE INSERT triggers (same logical schema). PostgreSQL types and
+-- unique keys already enforce this; there is no REPLACE statement. Created after the seed row.
+CREATE FUNCTION audit_reject_duplicate_key() RETURNS trigger AS $$
+BEGIN
+  IF TG_TABLE_NAME = 'audit_events' THEN
+    IF EXISTS (SELECT 1 FROM audit_events WHERE seq = NEW.seq OR event_id = NEW.event_id) THEN
+      RAISE EXCEPTION 'audit_events is append-only: duplicate seq/event_id'
+        USING ERRCODE = 'integrity_constraint_violation';
+    END IF;
+  ELSIF TG_TABLE_NAME = 'audit_anchors' THEN
+    IF EXISTS (SELECT 1 FROM audit_anchors WHERE seq = NEW.seq) THEN
+      RAISE EXCEPTION 'audit_anchors is append-only: duplicate seq'
+        USING ERRCODE = 'integrity_constraint_violation';
+    END IF;
+  ELSE
+    RAISE EXCEPTION '% is append-only: single seeded row', TG_TABLE_NAME
+      USING ERRCODE = 'integrity_constraint_violation';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER audit_events_no_replace BEFORE INSERT ON audit_events
+  FOR EACH ROW EXECUTE FUNCTION audit_reject_duplicate_key();
+CREATE TRIGGER audit_anchors_no_replace BEFORE INSERT ON audit_anchors
+  FOR EACH ROW EXECUTE FUNCTION audit_reject_duplicate_key();
+CREATE TRIGGER audit_chain_head_no_insert BEFORE INSERT ON audit_chain_head
+  FOR EACH ROW EXECUTE FUNCTION audit_reject_duplicate_key();

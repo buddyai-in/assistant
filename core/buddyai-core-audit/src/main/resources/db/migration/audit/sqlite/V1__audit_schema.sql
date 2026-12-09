@@ -74,8 +74,31 @@ BEGIN
 END;
 
 CREATE TRIGGER audit_chain_head_forward_only BEFORE UPDATE ON audit_chain_head
-WHEN NEW.seq <= OLD.seq OR NEW.id <> OLD.id
+WHEN typeof(NEW.seq) <> 'integer' OR NEW.seq <= OLD.seq OR NEW.id <> OLD.id
 BEGIN
   SELECT RAISE(ABORT, 'audit_chain_head is append-only: seq must increase');
+END;
+
+-- INSERT OR REPLACE deletes the conflicting row without firing DELETE triggers (recursive_triggers
+-- is off), and the tables are not STRICT (a text seq sorts above every integer). BEFORE INSERT
+-- triggers close both holes: type check, then reject any key that already exists.
+CREATE TRIGGER audit_events_no_replace BEFORE INSERT ON audit_events
+WHEN typeof(NEW.seq) <> 'integer'
+  OR EXISTS (SELECT 1 FROM audit_events WHERE seq = NEW.seq OR event_id = NEW.event_id)
+BEGIN
+  SELECT RAISE(ABORT, 'audit_events is append-only: bad or duplicate seq/event_id');
+END;
+
+CREATE TRIGGER audit_anchors_no_replace BEFORE INSERT ON audit_anchors
+WHEN typeof(NEW.seq) <> 'integer'
+  OR EXISTS (SELECT 1 FROM audit_anchors WHERE seq = NEW.seq)
+BEGIN
+  SELECT RAISE(ABORT, 'audit_anchors is append-only: bad or duplicate seq');
+END;
+
+-- The only row is the seed above; no later INSERT (including REPLACE) may touch the head.
+CREATE TRIGGER audit_chain_head_no_insert BEFORE INSERT ON audit_chain_head
+BEGIN
+  SELECT RAISE(ABORT, 'audit_chain_head is append-only: single seeded row');
 END;
 /* [jooq ignore stop] */
