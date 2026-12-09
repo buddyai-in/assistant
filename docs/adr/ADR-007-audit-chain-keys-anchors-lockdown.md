@@ -103,3 +103,23 @@ public enum AuditEventType { /* each constant has a stable code(), e.g. "memory.
 ## Owner to confirm (P1 proceeds on this default)
 
 1. The "second device" that holds the audit anchors is your laptop or desktop running the device agent, once pairing exists in P4. Until then, P1 uses a folder that should be on a different disk.
+
+## Amendment 1 (2026-12-10): rulings on audit-spec CP-P1-24
+
+Review of `docs/specs/audit-spec.md` and `audit-golden.json` on branch `core-platform/CP-P1-24-26-28-audit-primitives`. All golden vectors were recomputed independently (JCS, header hashes and links, HKDF key, HMAC, AES-GCM decrypt, payload digest) and match. These rulings bind the spec; where the spec differs, this amendment wins.
+
+1. **Event-type codes: accepted** as listed in audit-spec §3. Grammar: lowercase dot-separated segments, each `[a-z][a-z0-9_]*`. Codes are stable once released and are never reused.
+   - **Gap fixed:** ADR-003 requires auditing `APPROVAL_HASH_MISMATCH` on the consume path. Code `approval.hash_mismatch` is reserved now and listed in audit-spec §3. The constant is added with the P2 consume path (dev-policy), not in P1.
+2. **Incident `kind` codes: accepted** (`HASH_MISMATCH`, `LINK_BREAK`, `SEQ_GAP`, `PAYLOAD_DIGEST_MISMATCH`, `ANCHOR_MISMATCH`, `ANCHOR_ROLLBACK`, `ANCHOR_FORGED`, `HEAD_MISMATCH`, `UNWRAP_TAG_FAILURE`). `ANCHOR_ROLLBACK` covers truncation.
+3. **`CLOSED` line: accepted with a different shape.** A closing line is not an incident and must not reuse `detectedAt`. It has exactly `{"v":1,"incidentId","kind":"CLOSED","closedAt","ackSeq"}`, where `closedAt` is epoch millis and `ackSeq` is the `seq` of the `integrity.acknowledged` record. Reading rules:
+   - An incident is open until a `CLOSED` line with its `incidentId` follows it.
+   - A line that does not parse, or has an unknown `kind` or `v`, counts as an open incident (fail closed). A torn last line after a crash therefore keeps lockdown on until the owner acknowledges it.
+4. **HKDF salt = 32 zero bytes: accepted.** RFC 5869 §2.2 defines an absent salt as HashLen zero bytes, so this is the same as "no salt". The spec states that equivalence.
+5. **`NEVER_LOG` pointer that matches nothing: rejected, not ignored.** A missed pointer usually means a typo or a renamed field, and the value then sits in clear in the payload. `append` throws `IllegalArgumentException` and nothing is written. Also rejected: the root pointer, the `-` array token, and two pointers where one is a prefix of the other (the order of redaction would change the HMAC). Producers pass pointers only for fields present in that payload.
+6. **Anchor verification** also checks that the statement's `installId` equals the local install id and that `signerKeyId` equals the pinned signer's `keyId`. A mismatch is `ANCHOR_FORGED`.
+7. **Acknowledge condition** is the full rule from §5, not a shortened one: a fresh full verify passes, **and** either the anchor check passes or the incident is `ANCHOR_ROLLBACK` and the owner accepts it.
+8. **Text encodings:** `sha256:` and `hmac-sha256:` values are lowercase hex only. Uppercase is rejected when parsing.
+
+### Sign-off line for audit-spec (paste once required changes R1–R9 in the review are merged)
+
+`Signed off by: architect (ADR-007 Amendment 1, ADR-008 Amendment 1)  Date: 2026-12-10`

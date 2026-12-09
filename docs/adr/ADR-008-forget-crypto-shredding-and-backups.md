@@ -55,3 +55,14 @@ Crypto-shredding destroys a subject's data key, but the wrapped key lives in the
 
 1. Forgotten data may remain in backups for up to 7 days before it is gone everywhere.
 2. Windows installs get a daily snapshot backup instead of continuous Litestream replication, and PostgreSQL installs back themselves up in P1.
+
+## Amendment 1 (2026-12-10): checkpoint ownership under Litestream (audit-spec §7)
+
+**Accepted with clarifications.** The rule this amendment sets for audit-spec §7:
+
+- **Routine checkpoints:** BuddyAI issues no explicit `wal_checkpoint` except the forget step below. SQLite's default PASSIVE autocheckpoint stays on (ADR-006 pragmas are unchanged). It is safe under Litestream because Litestream's read lock stops a checkpoint from passing frames it has not copied. Litestream runs its own checkpoints.
+- **Forced checkpoint (forget step 3, CP-P1-37):** `PRAGMA wal_checkpoint(TRUNCATE)` reports busy in its result row and does not throw. Success means the row is `busy = 0` and `log = 0`. Any other result is a failure.
+- **Retry:** the service retries with bounded backoff within one budget, 30 s by default. When the budget runs out, the request stays in `KEYS_DESTROYED` and the normal resume path tries again at the next boot or resume tick. It never moves to `ERASED` or `DONE` without a successful checkpoint. A request stuck for more than 24 h is exposed as a pending forget (P3 shows it to the owner). It is not an integrity incident.
+- **Litestream side effect:** a TRUNCATE that wins against Litestream may make Litestream start a new generation (a new snapshot). This is accepted. CP-P1-38 records whether it happens, and the snapshot is subject to the same retention window.
+- **No Litestream** (Windows `SnapshotBackup`, tests): the same code path runs and is expected to succeed on the first try.
+- CP-P1-38 may change only the budget and backoff numbers without a new ruling. Any other change to this section goes to the architect.
