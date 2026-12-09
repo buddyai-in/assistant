@@ -193,3 +193,19 @@ Recorded at the architect review of CP-P0-03..09.
 - **`buddyai-plugin-api` P0 content.** A JPMS module cannot export an empty package, so the P0 skeleton contains exactly one type: `in.buddyai.assistant.plugin.api.PluginApi` (final, private constructor) with `public static final int VERSION = 1`, bumped on any incompatible change of the module's API. Accepted. Rule 5 of choices is unchanged (no internal dependencies). Any further type in this module needs an ADR.
 - **`buddyai-common` test-jar** is managed in `buddyai-bom` (`<type>test-jar</type>`, `${project.version}`) so consumers declare it without a version; it may be used only in `test` scope.
 - **`.gitattributes`:** `*.json -text` (golden vectors are byte-exact on every OS) and `*.java text eol=lf`.
+
+## Amendment 3 (2026-12-09)
+
+Recorded at the architect review of CP-P0-10..12 (branch `core-platform/CP-P0-10-enforcer-archunit-spi`, reviewed by tl-core-platform).
+
+| # | Item | Ruling |
+|---|---|---|
+| 1 | §5 rule 7 and `contracts.port` | **Accepted.** Interfaces in `in.buddyai.assistant.contracts.port..` are exempt from the sealed/record rule. Ports are implemented by surfaces (and test doubles), which live in other modules and packages; sealing them would invert the dependency (contracts would have to name its implementers). Records and enums inside `contracts.port` (e.g. `Notification`, `SessionRef`) are **not** exempt and stay final/immutable. |
+| 2 | §5 rule 4 allowlist | **Accepted, by package:** `in.buddyai.assistant.connector.sdk.stdio..` may access `System.out` (JSON-RPC frames only; any other stdout write corrupts the transport and is a defect); `in.buddyai.assistant.common.logging.bootstrap..` may access `System.err`. Neither package may access the other stream. Additions need an ADR amendment. |
+| 3 | §5 rule 7 and `CapabilityCatalog` | **Accepted.** `CapabilityCatalog` is exempted by fully-qualified name only (`in.buddyai.assistant.contracts.capability.CapabilityCatalog`; no package or name-pattern exemption, and a move or rename needs an amendment), and the rule additionally asserts the class is `final`. |
+| 4 | `HealthCheckSpec` `timeoutSeconds < intervalSeconds` | **Accepted.** JSON Schema cannot express a cross-field comparison, so the check lives only in the Java record constructor. Principle: Java validation is never looser than the schema; it may be stricter only where the schema cannot express a rule, and each such rule is listed in connector-spi-spec §2. |
+| 5 | `com.networknt:json-schema-validator` 3.0.9 | **Accepted.** Managed in `buddyai-bom`; consumers declare it in `test` scope only (runtime manifest validation, if needed later, requires an ADR). |
+| 6 | `tests/buddyai-architecture-tests` dependencies | **Accepted.** It depends on all Java modules at `compile` scope (so ArchUnit imports every production class). Nothing may depend on `buddyai-architecture-tests`; enforced by `bannedDependencies` in every group POM. |
+| 7 | Invoker ITs and the BOM | **Accepted with follow-up.** The ITs need `buddyai-bom` installed from the reactor; CI always builds the full reactor (no `-pl` on IT jobs). Follow-up (CP-P0-10, before P1): declare `buddyai-bom` as a `pom`-type dependency of the IT module so reactor ordering is explicit rather than incidental. |
+| 8 | Version-alignment test | **Accepted, watch item.** The test runs `mvn help:effective-pom` via `maven.home` (`bin/mvn`, `bin/mvn.cmd` on Windows). dev-qa checks the first Windows CI run and reports in the gate report; if it fails, fix the launcher, do not skip the test on Windows. |
+| 9 | MCP SDK ban (§4 row 2) | **Required.** Missing from the first CP-P0-10 submission; being added in the review fixes, with an invoker IT fixture that fails. CP-P0-10 is not Done until it lands. |
