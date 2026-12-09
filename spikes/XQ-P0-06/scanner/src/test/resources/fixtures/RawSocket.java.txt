@@ -1,0 +1,2 @@
+import java.net.Socket;
+public class RawSocket { void x() throws Exception { try (Socket s = new Socket("1.2.3.4", 80)) { s.getOutputStream().write(1); } } }

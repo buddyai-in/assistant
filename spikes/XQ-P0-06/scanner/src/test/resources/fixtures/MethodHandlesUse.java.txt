@@ -1,0 +1,2 @@
+import java.lang.invoke.MethodHandles;
+public class MethodHandlesUse { void x() throws Throwable { var l = MethodHandles.lookup(); } }

