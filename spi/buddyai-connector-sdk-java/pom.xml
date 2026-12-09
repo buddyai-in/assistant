@@ -11,4 +11,43 @@
 
   <artifactId>buddyai-connector-sdk-java</artifactId>
   <name>buddyai-connector-sdk-java</name>
+  <build>
+    <plugins>
+      <plugin>
+        <artifactId>maven-enforcer-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>enforce-no-mcp-sdk</id>
+            <phase>none</phase>
+          </execution>
+          <execution>
+            <id>enforce-module-deps</id>
+            <phase>validate</phase>
+            <goals>
+              <goal>enforce</goal>
+            </goals>
+            <configuration>
+              <rules>
+                <bannedDependencies>
+                  <!-- Direct dependencies only: transitive reach does not grant permission (ADR-001 section 3). -->
+                  <searchTransitive>false</searchTransitive>
+                  <message>ADR-001 section 3: connector-sdk-java may depend only on common, contracts, connector-spi, secret-client.</message>
+                  <excludes>
+                    <exclude>in.buddyai:*</exclude>
+                  </excludes>
+                  <includes>
+                    <include>in.buddyai:buddyai-common</include>
+                    <include>in.buddyai:buddyai-contracts</include>
+                    <include>in.buddyai:buddyai-connector-spi</include>
+                    <include>in.buddyai:buddyai-secret-client</include>
+                  </includes>
+                </bannedDependencies>
+              </rules>
+              <fail>true</fail>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
 </project>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>in.buddyai</groupId>
+    <artifactId>buddyai-connectors</artifactId>
+    <version>@project.version@</version>
+  </parent>
+
+  <artifactId>fixture-connector-clean</artifactId>
+
+  <dependencies>
+    <dependency>
+      <groupId>in.buddyai</groupId>
+      <artifactId>buddyai-contracts</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>in.buddyai</groupId>
+      <artifactId>buddyai-connector-spi</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>in.buddyai</groupId>
+      <artifactId>buddyai-connector-sdk-java</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>in.buddyai</groupId>
+      <artifactId>buddyai-secret-client</artifactId>
+    </dependency>
+  </dependencies>
+</project>

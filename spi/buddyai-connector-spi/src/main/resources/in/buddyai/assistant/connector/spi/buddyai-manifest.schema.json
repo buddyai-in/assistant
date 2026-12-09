@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://buddyai.in/schemas/buddyai-manifest/1.json",
+  "title": "BuddyAI connector / plugin manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "version", "vendor", "license", "platforms", "capabilities",
+               "requiredSecrets", "requiredPermissions", "egressDomains", "tosRisk",
+               "configSchema", "healthCheck"],
+  "properties": {
+    "id":      { "type": "string", "pattern": "^[a-z0-9][a-z0-9.-]{0,63}$" },
+    "version": { "type": "string",
+                 "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$" },
+    "vendor":  { "type": "string", "minLength": 1, "maxLength": 128 },
+    "license": { "type": "string", "minLength": 1, "maxLength": 128,
+                 "description": "SPDX license expression" },
+    "platforms": {
+      "type": "array", "minItems": 1, "uniqueItems": true,
+      "items": { "enum": ["any", "linux", "windows", "macos", "android", "ios"] },
+      "if": { "contains": { "const": "any" } },
+      "then": { "maxItems": 1 }
+    },
+    "capabilities": {
+      "type": "array", "minItems": 1,
+      "items": { "$ref": "#/$defs/capability" }
+    },
+    "requiredSecrets": {
+      "type": "array", "uniqueItems": true,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["name", "description"],
+        "properties": {
+          "name":        { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
+          "description": { "type": "string", "minLength": 1, "maxLength": 512 }
+        }
+      }
+    },
+    "requiredPermissions": {
+      "type": "array", "uniqueItems": true,
+      "items": { "$ref": "#/$defs/permission" }
+    },
+    "egressDomains": {
+      "type": "array", "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^(\\*\\.)?([a-z0-9-]{1,63}\\.)+[a-z]{2,63}$" }
+    },
+    "tosRisk": { "enum": ["none", "gray", "violates"] },
+    "configSchema": {
+      "type": "object",
+      "description": "JSON Schema 2020-12 for this connector's section of buddyai.yaml. Must not contain secret values; secrets are referenced by requiredSecrets[].name."
+    },
+    "healthCheck": {
+      "type": "object", "additionalProperties": false,
+      "required": ["type", "intervalSeconds", "timeoutSeconds"],
+      "properties": {
+        "type":            { "enum": ["tool", "none"] },
+        "tool":            { "type": "string", "pattern": "^[A-Za-z0-9_.-]{1,64}$" },
+        "intervalSeconds": { "type": "integer", "minimum": 10, "maximum": 3600 },
+        "timeoutSeconds":  { "type": "integer", "minimum": 1, "maximum": 60 }
+      },
+      "if":   { "properties": { "type": { "const": "tool" } } },
+      "then": { "required": ["tool"] },
+      "else": { "not": { "required": ["tool"] } }
+    }
+  },
+  "$defs": {
+    "capabilityId": {
+      "enum": ["messaging.read", "messaging.draft", "messaging.send", "messaging.assisted_send",
+               "call.place", "call.agent", "call.screen",
+               "home.light", "home.climate", "home.lock", "home.alarm",
+               "vision.person_event", "device.files", "device.status", "device.clipboard", "device.exec",
+               "presence.detect", "notify.push"]
+    },
+    "capability": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "tool", "description", "inputSchema", "outputSchema"],
+      "properties": {
+        "id":           { "$ref": "#/$defs/capabilityId" },
+        "tool":         { "type": "string", "pattern": "^[A-Za-z0-9_.-]{1,64}$" },
+        "description":  { "type": "string", "minLength": 1, "maxLength": 4096 },
+        "inputSchema":  { "type": "object" },
+        "outputSchema": { "type": "object" },
+        "tier":         { "enum": ["TIER_0_READ", "TIER_1_REVERSIBLE", "TIER_2_EXTERNAL_OR_PHYSICAL"] },
+        "privacy":      { "enum": ["CLOUD_OK", "LOCAL_ONLY", "NEVER_LOG"] }
+      }
+    },
+    "permission": {
+      "type": "string",
+      "pattern": "^(network\\.egress|network\\.lan|fs\\.read|fs\\.write|process\\.spawn|device\\.camera|device\\.microphone|device\\.clipboard|device\\.notifications|device\\.location|telephony\\.media)(:[A-Za-z0-9._/~*-]{1,256})?$"
+    }
+  }
+}

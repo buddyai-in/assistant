@@ -11,4 +11,63 @@
 
   <artifactId>buddyai-connector-spi</artifactId>
   <name>buddyai-connector-spi</name>
+
+  <!-- connector-spi-spec: the SPI compiles against common + contracts only (enforced by enforce-module-deps). -->
+  <dependencies>
+    <dependency>
+      <groupId>in.buddyai</groupId>
+      <artifactId>buddyai-common</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>in.buddyai</groupId>
+      <artifactId>buddyai-contracts</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.jspecify</groupId>
+      <artifactId>jspecify</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.networknt</groupId>
+      <artifactId>json-schema-validator</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.assertj</groupId>
+      <artifactId>assertj-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+  <build>
+    <plugins>
+      <plugin>
+        <artifactId>maven-enforcer-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>enforce-module-deps</id>
+            <phase>validate</phase>
+            <goals>
+              <goal>enforce</goal>
+            </goals>
+            <configuration>
+              <rules>
+                <bannedDependencies>
+                  <!-- Direct dependencies only: transitive reach does not grant permission (ADR-001 section 3). -->
+                  <searchTransitive>false</searchTransitive>
+                  <message>ADR-001 section 3: connector-spi may depend only on common, contracts.</message>
+                  <excludes>
+                    <exclude>in.buddyai:*</exclude>
+                  </excludes>
+                  <includes>
+                    <include>in.buddyai:buddyai-common</include>
+                    <include>in.buddyai:buddyai-contracts</include>
+                  </includes>
+                </bannedDependencies>
+              </rules>
+              <fail>true</fail>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
 </project>

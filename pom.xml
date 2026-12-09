@@ -149,6 +149,107 @@
               <fail>true</fail>
             </configuration>
           </execution>
+          <!-- ADR-001 section 4, global bans. Executions are separate so a module can switch one off
+               (phase none) without losing the others. -->
+          <execution>
+            <id>enforce-global-bans</id>
+            <phase>validate</phase>
+            <goals>
+              <goal>enforce</goal>
+            </goals>
+            <configuration>
+              <rules>
+                <bannedDependencies>
+                  <searchTransitive>true</searchTransitive>
+                  <message>ADR-001 section 4: commons-logging and log4j 1.x are banned; GPL/AGPL artifacts (signal-cli, Piper fork, libsignal) run as separate processes, never on a classpath.</message>
+                  <excludes>
+                    <exclude>commons-logging:commons-logging</exclude>
+                    <exclude>log4j:log4j</exclude>
+                    <exclude>org.asamk:*</exclude>
+                    <exclude>org.whispersystems:*</exclude>
+                    <exclude>org.signal:*</exclude>
+                    <exclude>io.github.rhasspy:*</exclude>
+                    <exclude>com.github.rhasspy:*</exclude>
+                    <exclude>org.rhasspy:*</exclude>
+                  </excludes>
+                </bannedDependencies>
+              </rules>
+              <fail>true</fail>
+            </configuration>
+          </execution>
+          <!-- Spring only in core-app and surfaces/* (both set this execution's phase to none). -->
+          <execution>
+            <id>enforce-no-spring</id>
+            <phase>validate</phase>
+            <goals>
+              <goal>enforce</goal>
+            </goals>
+            <configuration>
+              <rules>
+                <bannedDependencies>
+                  <searchTransitive>true</searchTransitive>
+                  <message>ADR-001 section 4: org.springframework* is allowed only in core-app and surfaces/*.</message>
+                  <excludes>
+                    <exclude>org.springframework*:*</exclude>
+                  </excludes>
+                </bannedDependencies>
+              </rules>
+              <fail>true</fail>
+            </configuration>
+          </execution>
+          <!-- ADR-001 section 4 row 2: the MCP Java SDK only in core-mcp-host, connector-sdk-java, connectors/*,
+               edge/* and plugin-template (each sets this execution's phase to none). Direct dependencies only:
+               core-app and others reach it through core-mcp-host. -->
+          <execution>
+            <id>enforce-no-mcp-sdk</id>
+            <phase>validate</phase>
+            <goals>
+              <goal>enforce</goal>
+            </goals>
+            <configuration>
+              <rules>
+                <bannedDependencies>
+                  <searchTransitive>false</searchTransitive>
+                  <message>ADR-001 section 4: io.modelcontextprotocol.sdk is allowed only in core-mcp-host, connector-sdk-java, connectors/*, edge/* and plugin-template.</message>
+                  <excludes>
+                    <exclude>io.modelcontextprotocol.sdk:*</exclude>
+                  </excludes>
+                </bannedDependencies>
+              </rules>
+              <fail>true</fail>
+            </configuration>
+          </execution>
+          <!-- Test libraries only in test scope (tests/*, connector-tck, plugin-contract-tests set phase none). -->
+          <execution>
+            <id>enforce-test-scope-only</id>
+            <phase>validate</phase>
+            <goals>
+              <goal>enforce</goal>
+            </goals>
+            <configuration>
+              <rules>
+                <bannedDependencies>
+                  <searchTransitive>true</searchTransitive>
+                  <message>ADR-001 section 4: JUnit, AssertJ, ArchUnit and Testcontainers must have test scope.</message>
+                  <excludes>
+                  <exclude>org.junit*:*:*:*:compile</exclude>
+                  <exclude>org.junit*:*:*:*:runtime</exclude>
+                  <exclude>org.junit*:*:*:*:provided</exclude>
+                  <exclude>org.assertj:*:*:*:compile</exclude>
+                  <exclude>org.assertj:*:*:*:runtime</exclude>
+                  <exclude>org.assertj:*:*:*:provided</exclude>
+                  <exclude>com.tngtech.archunit:*:*:*:compile</exclude>
+                  <exclude>com.tngtech.archunit:*:*:*:runtime</exclude>
+                  <exclude>com.tngtech.archunit:*:*:*:provided</exclude>
+                  <exclude>org.testcontainers:*:*:*:compile</exclude>
+                  <exclude>org.testcontainers:*:*:*:runtime</exclude>
+                  <exclude>org.testcontainers:*:*:*:provided</exclude>
+                  </excludes>
+                </bannedDependencies>
+              </rules>
+              <fail>true</fail>
+            </configuration>
+          </execution>
         </executions>
       </plugin>
     </plugins>

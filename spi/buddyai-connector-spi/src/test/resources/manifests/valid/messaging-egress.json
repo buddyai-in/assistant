@@ -1,0 +1,70 @@
+{
+  "id": "messenger.example",
+  "version": "0.4.0",
+  "vendor": "Example Messenger Org",
+  "license": "MIT OR Apache-2.0",
+  "platforms": [
+    "linux",
+    "windows",
+    "macos"
+  ],
+  "capabilities": [
+    {
+      "id": "messaging.read",
+      "tool": "read_messages",
+      "description": "Reads recent messages",
+      "inputSchema": {
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      },
+      "tier": "TIER_0_READ",
+      "privacy": "LOCAL_ONLY"
+    },
+    {
+      "id": "messaging.send",
+      "tool": "send_message",
+      "description": "Sends a message",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "to",
+          "text"
+        ]
+      },
+      "outputSchema": {
+        "type": "object"
+      },
+      "tier": "TIER_2_EXTERNAL_OR_PHYSICAL"
+    }
+  ],
+  "requiredSecrets": [
+    {
+      "name": "bot_token",
+      "description": "Bot token"
+    },
+    {
+      "name": "webhook_secret",
+      "description": "Webhook signing secret"
+    }
+  ],
+  "requiredPermissions": [
+    "fs.read:~/.cache/messenger",
+    "network.egress",
+    "process.spawn:helper"
+  ],
+  "egressDomains": [
+    "api.messenger.example"
+  ],
+  "tosRisk": "none",
+  "configSchema": {
+    "type": "object"
+  },
+  "healthCheck": {
+    "type": "tool",
+    "tool": "read_messages",
+    "intervalSeconds": 120,
+    "timeoutSeconds": 10
+  }
+}

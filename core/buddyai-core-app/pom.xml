@@ -33,4 +33,44 @@
       </dependency>
     </dependencies>
   </dependencyManagement>
+  <build>
+    <plugins>
+      <plugin>
+        <artifactId>maven-enforcer-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>enforce-no-spring</id>
+            <phase>none</phase>
+          </execution>
+          <execution>
+            <id>enforce-module-deps</id>
+            <phase>validate</phase>
+            <goals>
+              <goal>enforce</goal>
+            </goals>
+            <configuration>
+              <rules>
+                <bannedDependencies>
+                  <!-- Direct dependencies only: transitive reach does not grant permission (ADR-001 section 3). -->
+                  <searchTransitive>false</searchTransitive>
+                  <message>ADR-001 section 3: core-app may depend on core-*, surfaces, common, contracts, secret-client.</message>
+                  <excludes>
+                    <exclude>in.buddyai:*</exclude>
+                  </excludes>
+                  <includes>
+                    <include>in.buddyai:buddyai-common</include>
+                    <include>in.buddyai:buddyai-contracts</include>
+                    <include>in.buddyai:buddyai-secret-client</include>
+                    <include>in.buddyai:buddyai-core-*</include>
+                    <include>in.buddyai:buddyai-surface-*</include>
+                  </includes>
+                </bannedDependencies>
+              </rules>
+              <fail>true</fail>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
 </project>

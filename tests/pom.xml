@@ -19,4 +19,17 @@
     <module>buddyai-redteam</module>
     <module>buddyai-e2e</module>
   </modules>
+  <build>
+    <plugins>
+      <plugin>
+        <artifactId>maven-enforcer-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>enforce-test-scope-only</id>
+            <phase>none</phase>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
 </project>

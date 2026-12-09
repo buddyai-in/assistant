@@ -11,4 +11,43 @@
 
   <artifactId>buddyai-core-orchestrator</artifactId>
   <name>buddyai-core-orchestrator</name>
+  <build>
+    <plugins>
+      <plugin>
+        <artifactId>maven-enforcer-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>enforce-module-deps</id>
+            <phase>validate</phase>
+            <goals>
+              <goal>enforce</goal>
+            </goals>
+            <configuration>
+              <rules>
+                <bannedDependencies>
+                  <!-- Direct dependencies only: transitive reach does not grant permission (ADR-001 section 3). -->
+                  <searchTransitive>false</searchTransitive>
+                  <message>ADR-001 section 3: core-orchestrator may depend only on common, contracts and the core modules of its table row.</message>
+                  <excludes>
+                    <exclude>in.buddyai:*</exclude>
+                  </excludes>
+                  <includes>
+                    <include>in.buddyai:buddyai-common</include>
+                    <include>in.buddyai:buddyai-contracts</include>
+                    <include>in.buddyai:buddyai-core-audit</include>
+                    <include>in.buddyai:buddyai-core-memory</include>
+                    <include>in.buddyai:buddyai-core-security</include>
+                    <include>in.buddyai:buddyai-core-llm</include>
+                    <include>in.buddyai:buddyai-core-mcp-host</include>
+                    <include>in.buddyai:buddyai-core-capability-router</include>
+                  </includes>
+                </bannedDependencies>
+              </rules>
+              <fail>true</fail>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
 </project>

@@ -24,4 +24,43 @@
     <module>buddyai-core-skillbuilder</module>
     <module>buddyai-core-app</module>
   </modules>
+  <build>
+    <plugins>
+      <!-- ADR-001 section 3 group rule; per-module rules narrow it further. -->
+      <plugin>
+        <artifactId>maven-enforcer-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>enforce-group-deps</id>
+            <phase>validate</phase>
+            <goals>
+              <goal>enforce</goal>
+            </goals>
+            <configuration>
+              <rules>
+                <bannedDependencies>
+                  <!-- Direct dependencies only: transitive reach does not grant permission (ADR-001 section 3). -->
+                  <searchTransitive>false</searchTransitive>
+                  <message>ADR-001 section 3: core modules may not depend on connectors, edge, mesh, broker or tests.</message>
+                  <excludes>
+                    <exclude>in.buddyai:*</exclude>
+                  </excludes>
+                  <includes>
+                    <include>in.buddyai:buddyai-common</include>
+                    <include>in.buddyai:buddyai-contracts</include>
+                    <include>in.buddyai:buddyai-connector-spi</include>
+                    <include>in.buddyai:buddyai-secret-client</include>
+                    <include>in.buddyai:buddyai-plugin-api</include>
+                    <include>in.buddyai:buddyai-core-*</include>
+                    <include>in.buddyai:buddyai-surface-*</include>
+                  </includes>
+                </bannedDependencies>
+              </rules>
+              <fail>true</fail>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
 </project>

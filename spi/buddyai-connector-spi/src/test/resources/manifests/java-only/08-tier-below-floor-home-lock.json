@@ -1,0 +1,35 @@
+{
+  "id": "example-status",
+  "version": "1.0.0",
+  "vendor": "Example Vendor",
+  "license": "Apache-2.0",
+  "platforms": [
+    "any"
+  ],
+  "capabilities": [
+    {
+      "id": "home.lock",
+      "tool": "lock",
+      "description": "Locks",
+      "inputSchema": {
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      },
+      "tier": "TIER_1_REVERSIBLE"
+    }
+  ],
+  "requiredSecrets": [],
+  "requiredPermissions": [],
+  "egressDomains": [],
+  "tosRisk": "none",
+  "configSchema": {
+    "type": "object"
+  },
+  "healthCheck": {
+    "type": "none",
+    "intervalSeconds": 60,
+    "timeoutSeconds": 5
+  }
+}
