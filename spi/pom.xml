@@ -18,4 +18,41 @@
     <module>buddyai-connector-sdk-java</module>
     <module>buddyai-connector-tck</module>
   </modules>
+  <build>
+    <plugins>
+      <!-- ADR-001 section 3 group rule; per-module rules narrow it further. -->
+      <plugin>
+        <artifactId>maven-enforcer-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>enforce-group-deps</id>
+            <phase>validate</phase>
+            <goals>
+              <goal>enforce</goal>
+            </goals>
+            <configuration>
+              <rules>
+                <bannedDependencies>
+                  <!-- Direct dependencies only: transitive reach does not grant permission (ADR-001 section 3). -->
+                  <searchTransitive>false</searchTransitive>
+                  <message>ADR-001 section 3: spi modules may depend only on common, contracts, connector-spi, connector-sdk-java and secret-client.</message>
+                  <excludes>
+                    <exclude>in.buddyai:*</exclude>
+                  </excludes>
+                  <includes>
+                    <include>in.buddyai:buddyai-common</include>
+                    <include>in.buddyai:buddyai-contracts</include>
+                    <include>in.buddyai:buddyai-connector-spi</include>
+                    <include>in.buddyai:buddyai-connector-sdk-java</include>
+                    <include>in.buddyai:buddyai-secret-client</include>
+                  </includes>
+                </bannedDependencies>
+              </rules>
+              <fail>true</fail>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
 </project>

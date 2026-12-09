@@ -19,4 +19,38 @@
     <module>buddyai-plugin-api</module>
     <module>buddyai-secret-client</module>
   </modules>
+  <build>
+    <plugins>
+      <!-- ADR-001 section 3 group rule; per-module rules narrow it further. -->
+      <plugin>
+        <artifactId>maven-enforcer-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>enforce-group-deps</id>
+            <phase>validate</phase>
+            <goals>
+              <goal>enforce</goal>
+            </goals>
+            <configuration>
+              <rules>
+                <bannedDependencies>
+                  <!-- Direct dependencies only: transitive reach does not grant permission (ADR-001 section 3). -->
+                  <searchTransitive>false</searchTransitive>
+                  <message>ADR-001 section 3: foundation may depend only on buddyai-common and buddyai-contracts.</message>
+                  <excludes>
+                    <exclude>in.buddyai:*</exclude>
+                  </excludes>
+                  <includes>
+                    <include>in.buddyai:buddyai-common</include>
+                    <include>in.buddyai:buddyai-contracts</include>
+                  </includes>
+                </bannedDependencies>
+              </rules>
+              <fail>true</fail>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
 </project>

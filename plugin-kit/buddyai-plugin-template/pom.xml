@@ -11,4 +11,36 @@
 
   <artifactId>buddyai-plugin-template</artifactId>
   <name>buddyai-plugin-template</name>
+  <build>
+    <plugins>
+      <plugin>
+        <artifactId>maven-enforcer-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>enforce-module-deps</id>
+            <phase>validate</phase>
+            <goals>
+              <goal>enforce</goal>
+            </goals>
+            <configuration>
+              <rules>
+                <bannedDependencies>
+                  <!-- Direct dependencies only: transitive reach does not grant permission (ADR-001 section 3). -->
+                  <searchTransitive>false</searchTransitive>
+                  <message>ADR-001 section 3: plugin-template may depend only on plugin-api.</message>
+                  <excludes>
+                    <exclude>in.buddyai:*</exclude>
+                  </excludes>
+                  <includes>
+                    <include>in.buddyai:buddyai-plugin-api</include>
+                  </includes>
+                </bannedDependencies>
+              </rules>
+              <fail>true</fail>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
 </project>

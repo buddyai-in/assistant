@@ -64,7 +64,7 @@ PY
     done <<<"$out"
     status=1
   fi
-done < <(find . -name pom.xml -not -path './pom.xml' -not -path './bom/pom.xml' -not -path '*/target/*' -not -path './spikes/*' -not -path './mobile/*' -not -path './.git/*' | sort)
+done < <(find . -name pom.xml -not -path './pom.xml' -not -path './bom/pom.xml' -not -path '*/target/*' -not -path '*/src/it/*' -not -path './spikes/*' -not -path './mobile/*' -not -path './.git/*' | sort)
 
 if [ "$status" -eq 0 ]; then
   echo "check-no-versions: OK (no dependency <version> in module POMs)"
