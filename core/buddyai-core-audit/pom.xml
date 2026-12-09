@@ -11,6 +11,18 @@
 
   <artifactId>buddyai-core-audit</artifactId>
   <name>buddyai-core-audit</name>
+
+  <dependencies>
+    <dependency>
+      <groupId>in.buddyai</groupId>
+      <artifactId>buddyai-common</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.assertj</groupId>
+      <artifactId>assertj-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
   <build>
     <plugins>
       <plugin>
