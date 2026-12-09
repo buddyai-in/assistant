@@ -1,0 +1,25 @@
+{
+  "@type": "updateNewMessage",
+  "message": {
+    "@type": "message",
+    "id": 4194305,
+    "sender_id": {"@type": "messageSenderUser", "user_id": 987654321},
+    "chat_id": -1001234567890,
+    "is_outgoing": false,
+    "date": 1765281660,
+    "content": {
+      "@type": "messagePhoto",
+      "caption": {"@type": "formattedText", "text": "", "entities": []},
+      "photo": {
+        "@type": "photo",
+        "has_stickers": false,
+        "sizes": [
+          {"@type": "photoSize", "type": "m", "width": 320, "height": 240,
+           "photo": {"@type": "file", "id": 11, "size": 20480, "remote": {"@type": "remoteFile", "unique_id": "AQADsmall"}}},
+          {"@type": "photoSize", "type": "x", "width": 1280, "height": 960,
+           "photo": {"@type": "file", "id": 12, "size": 204800, "remote": {"@type": "remoteFile", "unique_id": "AQADlarge"}}}
+        ]
+      }
+    }
+  }
+}
