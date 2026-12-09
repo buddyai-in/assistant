@@ -93,4 +93,4 @@ Layout and art are our own; no assets from that product are used.
 ## Not designed yet
 
 Setup wizard, household members, Plugins / MCP servers / Devices sub-tabs, empty/error/offline
-states, light mode, Hindi and other languages. The phone, watch and tablet screens still use the
+states, light mode, Hindi and other languages.
