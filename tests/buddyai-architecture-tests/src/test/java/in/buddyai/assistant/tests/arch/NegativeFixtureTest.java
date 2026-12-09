@@ -149,4 +149,19 @@ class NegativeFixtureTest {
     assertThat(details(r)).isEmpty();
     assertThat(r.hasViolation()).isFalse();
   }
+
+  // ---- rule 8: only IntegrityGuard (core.audit) and tests may release the lockdown ----
+
+  @Test
+  void rule8RejectsLockdownReleaseOutsideAuditAndTests() {
+    EvaluationResult r = evaluate(ArchitectureRules::rule8LockdownReleaseOnlyFromAudit, "r8.bad");
+    assertThat(r.hasViolation()).isTrue();
+    assertThat(details(r)).contains("Releaser").contains("LockdownSwitch.release");
+  }
+
+  @Test
+  void rule8AcceptsAuditReleaseAndOtherLockdownCalls() {
+    assertThat(evaluate(ArchitectureRules::rule8LockdownReleaseOnlyFromAudit, "r8.good").hasViolation())
+        .isFalse();
+  }
 }

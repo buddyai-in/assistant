@@ -58,8 +58,39 @@ class SqliteVecLocatorTest {
     Path sums = checksums(sha256(good));
     Path cache = Files.createDirectories(tmp.resolve("cache"));
     Files.write(cache.resolve(ARCHIVE), good);
-    Path lib = SqliteVecLocator.resolve(sums, cache, ARCHIVE, "vec0.so");
+    Path lib = SqliteVecLocator.resolve(sums, cache, ARCHIVE, "vec0.so").path();
     assertThat(Files.readString(lib)).isEqualTo("genuine");
+  }
+
+  @Test
+  void publicSurfaceTakesNoCallerSuppliedChecksumFile() {
+    for (java.lang.reflect.Method m : SqliteVecLocator.class.getDeclaredMethods()) {
+      if (java.lang.reflect.Modifier.isPublic(m.getModifiers())) {
+        assertThat(m.getName()).isNotEqualTo("resolve");
+        assertThat(java.util.Arrays.stream(m.getParameterTypes()).filter(Path.class::equals).count())
+            .isLessThanOrEqualTo(1);
+      }
+    }
+  }
+
+  @Test
+  void pinnedChecksumsShipAsAClasspathResourceCoveringThisPlatform() throws Exception {
+    try (var in = SqliteVecLocator.class.getResourceAsStream("/sqlite-vec.sha256")) {
+      assertThat(in).isNotNull();
+      assertThat(new String(in.readAllBytes(), StandardCharsets.UTF_8))
+          .contains(SqliteVecLocator.platformArchiveName());
+    }
+  }
+
+  @Test
+  void aTamperedArchiveNeverYieldsAVerifiedLibrary() throws Exception {
+    Path dir = Files.createDirectories(tmp.resolve("dist"));
+    Files.write(
+        dir.resolve(SqliteVecLocator.platformArchiveName()),
+        tarGz("vec0.so", "evil".getBytes(StandardCharsets.UTF_8)));
+    assertThatThrownBy(() -> SqliteVecLocator.locate(dir))
+        .isInstanceOf(IOException.class)
+        .hasMessageContaining("checksum mismatch");
   }
 
   private Path checksums(String sha) throws IOException {

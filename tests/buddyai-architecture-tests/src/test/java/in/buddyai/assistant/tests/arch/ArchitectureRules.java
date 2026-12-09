@@ -390,4 +390,26 @@ public final class ArchitectureRules {
             .allowEmptyShould(true);
     return CompositeArchRule.of(publicTypes).and(catalogFinal).and(interfaces).and(instanceFields).and(staticFields).and(noSetters);
   }
+
+  /**
+   * ADR-007 section 5: only the IntegrityGuard (core.audit) may clear the lockdown, and only after a
+   * TRUSTED_USER acknowledgement. Tests may call it to set up scenarios.
+   */
+  public static ArchRule rule8LockdownReleaseOnlyFromAudit(String base) {
+    ArchCondition<JavaClass> callsRelease =
+        ArchConditions.callMethodWhere(
+            com.tngtech.archunit.core.domain.JavaCall.Predicates.target(
+                    com.tngtech.archunit.core.domain.properties.HasName.Predicates.name("release"))
+                .and(
+                    com.tngtech.archunit.core.domain.JavaCall.Predicates.target(
+                        com.tngtech.archunit.core.domain.properties.HasOwner.Predicates.With.owner(
+                            com.tngtech.archunit.core.domain.properties.HasName.Predicates.name(
+                                base + ".core.storage.LockdownSwitch")))));
+    return noClasses()
+        .that()
+        .resideOutsideOfPackages(base + ".core.audit..", base + ".tests..")
+        .should(callsRelease)
+        .because("ADR-007 section 5: only the IntegrityGuard may release the storage lockdown")
+        .allowEmptyShould(true);
+  }
 }
