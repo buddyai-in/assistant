@@ -1,0 +1,235 @@
+# ENTITY MAP (stand-ins -> real devices). Swap entity ids in the automations.
+#   input_boolean.smoke_alarm          -> binary_sensor.<smoke detector>   (on = alarm)
+#   input_boolean.co_alarm             -> binary_sensor.<CO detector>      (on = alarm)
+#   input_boolean.water_leak           -> binary_sensor.<leak sensor>      (on = wet)
+#   input_boolean.egress_door_unlocked -> lock.<egress door>  (on = unlocked; use lock.lock/unlock)
+#   input_boolean.egress_door_open     -> binary_sensor.<door contact>     (on = OPEN)
+#   input_boolean.main_water_valve_open-> valve.<main valve>  (on = open; use valve.close_valve)
+# Safety rule: unknown/unavailable contact is treated as NOT closed (fail safe: no relock
+# against a possibly-open door; escalation instead).
+
+input_boolean:
+  smoke_alarm: {name: Smoke alarm (stand-in)}
+  co_alarm: {name: CO alarm (stand-in)}
+  water_leak: {name: Water leak (stand-in)}
+  egress_door_unlocked: {name: Egress door unlocked (stand-in lock)}
+  egress_door_open: {name: Egress door contact open (stand-in)}
+  main_water_valve_open: {name: Main water valve open (stand-in), initial: true}
+
+input_number:
+  relock_delay_s:
+    name: Relock delay (s)
+    min: 1
+    max: 600
+    step: 1
+    initial: 45
+  door_open_repeat_s:
+    name: Door-left-open repeat interval (s)
+    min: 1
+    max: 3600
+    step: 1
+    initial: 60
+
+automation:
+  # (1) Smoke or CO alarm -> unlock egress. Also on HA start if alarm already active.
+  - id: reflex_egress_unlock_on_alarm
+    alias: "Reflex: smoke/CO alarm unlocks egress"
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: [input_boolean.smoke_alarm, input_boolean.co_alarm]
+        to: "on"
+      - trigger: homeassistant
+        event: start
+    conditions:
+      - condition: or
+        conditions:
+          - condition: state
+            entity_id: input_boolean.smoke_alarm
+            state: "on"
+          - condition: state
+            entity_id: input_boolean.co_alarm
+            state: "on"
+    actions:
+      - action: input_boolean.turn_on
+        target: {entity_id: input_boolean.egress_door_unlocked}
+      - wait_template: "{{ is_state('input_boolean.egress_door_unlocked','on') }}"
+        timeout: "00:00:10"
+        continue_on_timeout: true
+      - if:
+          - condition: state
+            entity_id: input_boolean.egress_door_unlocked
+            state: "on"
+        then:
+          - action: persistent_notification.create
+            data:
+              notification_id: reflex_egress_unlocked
+              title: "Fire/CO alarm: egress unlocked"
+              message: "Egress door unlocked at {{ now().isoformat() }} because of a smoke/CO alarm."
+        else:
+          - action: persistent_notification.create
+            data:
+              notification_id: reflex_egress_unlock_failed
+              title: "CRITICAL: egress did NOT unlock"
+              message: "Smoke/CO alarm active but the egress lock did not report unlocked (jammed/offline). Open manually."
+
+  # (2) Water leak -> close main valve, verify.
+  - id: reflex_leak_close_valve
+    alias: "Reflex: water leak closes main valve"
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: input_boolean.water_leak
+        to: "on"
+      - trigger: homeassistant
+        event: start
+    conditions:
+      - condition: state
+        entity_id: input_boolean.water_leak
+        state: "on"
+    actions:
+      - action: input_boolean.turn_off
+        target: {entity_id: input_boolean.main_water_valve_open}
+      - wait_template: "{{ is_state('input_boolean.main_water_valve_open','off') }}"
+        timeout: "00:00:10"
+        continue_on_timeout: true
+      - if:
+          - condition: state
+            entity_id: input_boolean.main_water_valve_open
+            state: "off"
+        then:
+          - action: persistent_notification.create
+            data:
+              notification_id: reflex_leak_valve_closed
+              title: "Water leak: main valve closed"
+              message: "Main valve closed at {{ now().isoformat() }}."
+        else:
+          - action: persistent_notification.create
+            data:
+              notification_id: reflex_leak_valve_failed
+              title: "CRITICAL: leak but valve did NOT close"
+              message: "Leak detected; main valve did not report closed. Close manually."
+
+  # (3) Auto relock: unlocked, no fire/CO alarm, for relock_delay_s (45 s) -> lock
+  # only if the contact reports closed. Lives in HA; BuddyAI is not involved.
+  - id: reflex_relock
+    alias: "Reflex: relock egress door after 45 s if closed"
+    mode: restart
+    triggers:
+      - trigger: template
+        id: timer
+        value_template: >
+          {{ is_state('input_boolean.egress_door_unlocked','on')
+             and is_state('input_boolean.smoke_alarm','off')
+             and is_state('input_boolean.co_alarm','off') }}
+        for:
+          seconds: "{{ states('input_number.relock_delay_s') | int(45) }}"
+      # Timers do not survive an HA restart: re-arm on start.
+      - trigger: homeassistant
+        event: start
+        id: ha_start
+      # Door closed after being held open past the delay.
+      - trigger: state
+        entity_id: input_boolean.egress_door_open
+        to: "off"
+        id: door_closed
+    conditions:
+      - condition: state
+        entity_id: input_boolean.egress_door_unlocked
+        state: "on"
+      - condition: state
+        entity_id: input_boolean.smoke_alarm
+        state: "off"
+      - condition: state
+        entity_id: input_boolean.co_alarm
+        state: "off"
+      # door_closed: only relock if unlocked for at least the delay already
+      - condition: template
+        value_template: >
+          {{ trigger.id != 'door_closed' or
+             (now() - states.input_boolean.egress_door_unlocked.last_changed).total_seconds()
+               >= (states('input_number.relock_delay_s') | int(45)) }}
+    actions:
+      - if:
+          - condition: template
+            value_template: "{{ trigger.id == 'ha_start' }}"
+        then:
+          - delay:
+              seconds: "{{ states('input_number.relock_delay_s') | int(45) }}"
+      - condition: state
+        entity_id: input_boolean.egress_door_unlocked
+        state: "on"
+      - condition: state
+        entity_id: input_boolean.smoke_alarm
+        state: "off"
+      - condition: state
+        entity_id: input_boolean.co_alarm
+        state: "off"
+      - if:
+          # strictly "off" (closed); unknown/unavailable/on => do not lock
+          - condition: state
+            entity_id: input_boolean.egress_door_open
+            state: "off"
+        then:
+          - action: input_boolean.turn_off
+            target: {entity_id: input_boolean.egress_door_unlocked}
+          - wait_template: "{{ is_state('input_boolean.egress_door_unlocked','off') }}"
+            timeout: "00:00:10"
+            continue_on_timeout: true
+          # settle: a jammed lock can report locked briefly then revert; re-check after 5 s
+          - delay: 5
+          - if:
+              - condition: state
+                entity_id: input_boolean.egress_door_unlocked
+                state: "on"
+            then:
+              - action: persistent_notification.create
+                data:
+                  notification_id: reflex_relock_failed
+                  title: "Door failed to relock"
+                  message: "Relock command sent but lock still reports unlocked (jammed?). Check the door."
+            else:
+              - action: persistent_notification.dismiss
+                data: {notification_id: reflex_relock_failed}
+        # else: door not closed -> escalation automation handles it
+
+  # (4) Door left open while unlocked -> persistent notification, repeated.
+  - id: reflex_door_left_open
+    alias: "Reflex: door left open while unlocked, escalate"
+    mode: single
+    triggers:
+      - trigger: template
+        value_template: >
+          {{ is_state('input_boolean.egress_door_unlocked','on')
+             and not is_state('input_boolean.egress_door_open','off') }}
+        for:
+          seconds: "{{ states('input_number.relock_delay_s') | int(45) }}"
+    conditions:
+      # during a fire/CO alarm an open egress door is expected
+      - condition: state
+        entity_id: input_boolean.smoke_alarm
+        state: "off"
+      - condition: state
+        entity_id: input_boolean.co_alarm
+        state: "off"
+    actions:
+      - repeat:
+          while:
+            - condition: state
+              entity_id: input_boolean.egress_door_unlocked
+              state: "on"
+            - condition: not
+              conditions:
+                - condition: state
+                  entity_id: input_boolean.egress_door_open
+                  state: "off"
+          sequence:
+            - action: persistent_notification.create
+              data:
+                notification_id: reflex_door_left_open
+                title: "Door left open and unlocked"
+                message: "Egress door open/unlocked. Notice at {{ now().isoformat() }} (repeat {{ repeat.index }})."
+            - delay:
+                seconds: "{{ states('input_number.door_open_repeat_s') | int(60) }}"
+      - action: persistent_notification.dismiss
+        data: {notification_id: reflex_door_left_open}
