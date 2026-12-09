@@ -43,6 +43,10 @@
             <phase>none</phase>
           </execution>
           <execution>
+            <id>enforce-core-storage-users</id>
+            <phase>none</phase>
+          </execution>
+          <execution>
             <id>enforce-module-deps</id>
             <phase>validate</phase>
             <goals>

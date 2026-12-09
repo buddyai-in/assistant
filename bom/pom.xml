@@ -27,6 +27,8 @@
     <assertj.version>3.27.7</assertj.version>
     <archunit.version>1.5.1</archunit.version>
     <jooq.version>3.21.10</jooq.version>
+    <onnxruntime.version>1.32.0</onnxruntime.version>
+    <djl-tokenizers.version>0.41.0</djl-tokenizers.version>
     <flyway.version>13.13.0</flyway.version>
     <sqlite-jdbc.version>3.55.0.0</sqlite-jdbc.version>
     <postgresql.version>42.7.15</postgresql.version>
@@ -143,6 +145,7 @@
       <dependency><groupId>in.buddyai</groupId><artifactId>buddyai-core-memory</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>in.buddyai</groupId><artifactId>buddyai-core-orchestrator</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>in.buddyai</groupId><artifactId>buddyai-core-security</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>in.buddyai</groupId><artifactId>buddyai-core-storage</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>in.buddyai</groupId><artifactId>buddyai-core-skillbuilder</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>in.buddyai</groupId><artifactId>buddyai-device-agent</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>in.buddyai</groupId><artifactId>buddyai-e2e</artifactId><version>${project.version}</version></dependency>

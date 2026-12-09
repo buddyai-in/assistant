@@ -89,6 +89,10 @@
     </dependency>
     <dependency>
       <groupId>in.buddyai</groupId>
+      <artifactId>buddyai-core-storage</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>in.buddyai</groupId>
       <artifactId>buddyai-device-agent</artifactId>
     </dependency>
     <dependency>
