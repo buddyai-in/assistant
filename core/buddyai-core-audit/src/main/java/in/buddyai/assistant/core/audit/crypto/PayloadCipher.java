@@ -110,25 +110,47 @@ public final class PayloadCipher {
       if (pointer.charAt(0) != '/') {
         throw new IllegalArgumentException("not a JSON Pointer: " + pointer);
       }
+      for (String token : pointer.substring(1).split("/", -1)) {
+        if (token.equals("-")) {
+          throw new IllegalArgumentException("the '-' array token is not allowed: " + pointer);
+        }
+      }
+      for (String other : pointers) {
+        if (!other.equals(pointer) && other.startsWith(pointer + "/")) {
+          throw new IllegalArgumentException(
+              "NEVER_LOG pointers must not overlap: " + pointer + " and " + other);
+        }
+      }
+    }
+    // Every pointer must hit a value (a miss is a typo or a renamed field, and the value would
+    // stay in clear). Resolve all against the original tree before any replacement.
+    for (String pointer : pointers) {
+      if (resolve(root, pointer) == null) {
+        throw new IllegalArgumentException("NEVER_LOG pointer matches nothing: " + pointer);
+      }
+    }
+    for (String pointer : pointers) {
       redactOne(root, pointer, key);
     }
     return CanonicalJson.of(root);
   }
 
+  private static JsonNode resolve(JsonNode root, String pointer) {
+    JsonNode cur = root;
+    for (String token : pointer.substring(1).split("/", -1)) {
+      cur = cur == null ? null : child(cur, unescape(token));
+    }
+    return cur;
+  }
+
   private static void redactOne(JsonNode root, String pointer, byte[] key) {
     String[] parts = pointer.substring(1).split("/", -1);
     JsonNode parent = root;
-    for (int i = 0; i < parts.length - 1 && parent != null; i++) {
+    for (int i = 0; i < parts.length - 1; i++) {
       parent = child(parent, unescape(parts[i]));
-    }
-    if (parent == null) {
-      return; // nothing at this pointer, nothing to leak
     }
     String last = unescape(parts[parts.length - 1]);
     JsonNode original = child(parent, last);
-    if (original == null) {
-      return;
-    }
     String mac =
         "hmac-sha256:"
             + HexFormat.of()

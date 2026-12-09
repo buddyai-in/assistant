@@ -104,4 +104,40 @@ class AuditHashGoldenTest {
         .containsExactlyInAnyOrder(
             "v", "seq", "eventId", "eventType", "recordedAt", "observedAt", "keyId", "payloadDigest", "prevHash");
   }
+
+  @Test
+  void eventTypeMustFollowTheCodeGrammar() {
+    AuditHeader h = parse(vectors().get(0).get("input"));
+    for (String bad : new String[] {"Memory.fact", "memory..fact", "memory.", ".memory", "memory fact", "1memory.fact", "memory.Fact", ""}) {
+      assertThatThrownBy(() -> new AuditHeader(h.seq(), h.eventId(), bad, 1, 1, h.keyId(), h.payloadDigest(), h.prevHash()))
+          .as(bad)
+          .isInstanceOf(IllegalArgumentException.class);
+    }
+    assertThat(new AuditHeader(h.seq(), h.eventId(), "approval.hash_mismatch", 1, 1, h.keyId(), h.payloadDigest(), h.prevHash()))
+        .isNotNull();
+    assertThat(new AuditHeader(h.seq(), h.eventId(), "subject.forgotten", 1, 1, h.keyId(), h.payloadDigest(), h.prevHash()))
+        .isNotNull();
+  }
+
+  @Test
+  void uppercaseHexDigestsAreRejected() {
+    assertThatThrownBy(() -> Sha256Digest.parse("sha256:" + "AB".repeat(32)))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void systemKeyIdIsNotAKeyIdOfAnOwnerWrapVector() {
+    JsonNode g = AuditGoldenFileTest.golden();
+    List<String> ownerKeys = new ArrayList<>();
+    g.get("kekWrapAadVectors").forEach(v -> {
+      if (v.get("input").get("subjectId").asString().equals("owner")) {
+        ownerKeys.add(v.get("input").get("keyId").asString());
+      }
+    });
+    for (JsonNode v : vectors()) {
+      if (v.get("input").get("eventType").asString().equals("subject.forgotten")) {
+        assertThat(ownerKeys).doesNotContain(v.get("input").get("keyId").asString());
+      }
+    }
+  }
 }

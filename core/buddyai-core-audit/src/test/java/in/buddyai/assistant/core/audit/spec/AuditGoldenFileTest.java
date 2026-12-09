@@ -63,4 +63,38 @@ public class AuditGoldenFileTest {
     }
     assertThat(checked).hasSizeGreaterThanOrEqualTo(GROUPS.size());
   }
+
+  @Test
+  void incidentAndClosedLinesHaveTheirExactShapes() {
+    java.util.Set<String> incident = java.util.Set.of("v", "incidentId", "detectedAt", "kind", "firstBadSeq", "detail");
+    java.util.Set<String> closed = java.util.Set.of("v", "incidentId", "kind", "closedAt", "ackSeq");
+    int closedCount = 0;
+    for (JsonNode vec : golden().get("incidentLineVectors")) {
+      JsonNode in = vec.get("input");
+      java.util.Set<String> names = new java.util.HashSet<>();
+      in.propertyNames().forEach(names::add);
+      if (in.get("kind").asString().equals("CLOSED")) {
+        closedCount++;
+        assertThat(names).isEqualTo(closed);
+        assertThat(in.get("closedAt").isIntegralNumber()).isTrue();
+        assertThat(in.get("ackSeq").isIntegralNumber()).isTrue();
+      } else {
+        assertThat(names).isSubsetOf(incident).contains("v", "incidentId", "detectedAt", "kind", "detail");
+        assertThat(names).doesNotContain("closedAt", "ackSeq");
+      }
+    }
+    assertThat(closedCount).isEqualTo(1);
+  }
+
+  @Test
+  void everyHexInTheGoldenFileIsLowercase() {
+    String all = golden().toString();
+    java.util.regex.Matcher m = java.util.regex.Pattern.compile("(sha256|hmac-sha256):([0-9a-zA-Z]+)").matcher(all);
+    int n = 0;
+    while (m.find()) {
+      assertThat(m.group(2)).matches("[0-9a-f]{64}");
+      n++;
+    }
+    assertThat(n).isGreaterThan(5);
+  }
 }

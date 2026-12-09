@@ -96,13 +96,49 @@ class PayloadCipherTest {
     CanonicalJson p =
         json("{\"otp\":\"CANARY-482913\",\"nested\":{\"pin\":\"CANARY-7788\"},\"list\":[\"CANARY-L0\",\"ok\"],\"keep\":\"visible\"}");
     byte[] stored =
-        cipher.encrypt(dek(), AAD, p, Set.of("/otp", "/nested/pin", "/list/0", "/absent/pointer"));
+        cipher.encrypt(dek(), AAD, p, Set.of("/otp", "/nested/pin", "/list/0"));
     String plain = cipher.decrypt(dek(), AAD, stored).value();
     assertThat(plain).doesNotContain("CANARY").contains("visible").contains("NEVER_LOG");
     JsonNode t = cipher.decrypt(dek(), AAD, stored).toTree();
     assertThat(t.get("otp").get("redacted").asString()).isEqualTo("NEVER_LOG");
     assertThat(t.get("otp").get("hmac").asString()).startsWith("hmac-sha256:");
     assertThat(t.get("list").get(1).asString()).isEqualTo("ok");
+  }
+
+  @Test
+  void pointerMatchingNothingIsRejected() {
+    CanonicalJson p = json("{\"otp\":\"1\",\"list\":[\"a\"],\"nested\":{\"pin\":\"2\"}}");
+    for (String bad : new String[] {"/typo", "/nested/nope", "/list/5", "/otp/deeper", "/list/x", "/list/01"}) {
+      assertThatThrownBy(() -> cipher.encrypt(dek(), AAD, p, Set.of(bad)))
+          .as(bad)
+          .isInstanceOf(IllegalArgumentException.class);
+    }
+  }
+
+  @Test
+  void dashTokenAndNonPointersAreRejected() {
+    CanonicalJson p = json("{\"list\":[\"a\"]}");
+    assertThatThrownBy(() -> cipher.encrypt(dek(), AAD, p, Set.of("/list/-")))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> cipher.encrypt(dek(), AAD, p, Set.of("list")))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void pointerThatIsAPrefixOfAnotherIsRejected() {
+    CanonicalJson p = json("{\"nested\":{\"pin\":\"2\"}}");
+    assertThatThrownBy(() -> cipher.encrypt(dek(), AAD, p, Set.of("/nested", "/nested/pin")))
+        .isInstanceOf(IllegalArgumentException.class);
+    // siblings sharing only a string prefix are fine
+    CanonicalJson q = json("{\"a\":\"1\",\"ab\":\"2\"}");
+    assertThat(PayloadCipher.redact(dek(), q, Set.of("/a", "/ab")).value()).doesNotContain("\"1\"");
+  }
+
+  @Test
+  void rejectedPointersWriteNothingAndEscapesStillWork() {
+    CanonicalJson p = json("{\"a/b\":\"x\",\"c~d\":\"y\"}");
+    String out = PayloadCipher.redact(dek(), p, Set.of("/a~1b", "/c~0d")).value();
+    assertThat(out).doesNotContain("\"x\"").doesNotContain("\"y\"");
   }
 
   @Test
