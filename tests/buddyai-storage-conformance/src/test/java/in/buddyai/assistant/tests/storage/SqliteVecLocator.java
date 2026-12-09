@@ -3,10 +3,6 @@ package in.buddyai.assistant.tests.storage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -14,27 +10,20 @@ import java.nio.file.Paths;
 import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.Locale;
-import java.util.Map;
 import java.util.zip.GZIPInputStream;
 
 /**
- * Finds the sqlite-vec loadable extension for this OS/arch. sqlite-vec is not on Maven Central, so
- * the pinned upstream release archive is downloaded once into a cache directory and verified against
- * a pinned SHA-256 before use. Override with {@code -Dbuddyai.sqlitevec.path=/path/to/vec0.*}.
- * (Production packaging of the native binaries belongs to distribution, ADR-004.)
+ * Finds the sqlite-vec loadable extension for this OS/arch. It never touches the network (XQ-P0-07):
+ * the archive must already be in the cache directory, put there by {@code scripts/fetch-sqlite-vec.sh}
+ * (or {@code .ps1}), which verifies it against {@code sqlite-vec.sha256}. The checksum is verified
+ * again here on every JVM start, and the library is extracted into a private temp dir.
+ * Overrides: {@code -Dbuddyai.sqlitevec.path=/path/to/vec0.*} (library) and
+ * {@code -Dbuddyai.sqlitevec.cache=<dir>} (archive cache). Production packaging belongs to
+ * distribution (ADR-004).
  */
 final class SqliteVecLocator {
 
   static final String VERSION = "0.1.9";
-
-  /** SHA-256 of each release archive, copied from the upstream release checksums.txt for v0.1.9. */
-  private static final Map<String, String> SHA256 =
-      Map.of(
-          "macos-aarch64", "8282126333399ddfe98bbbcc7a1936e7252625aac49df056a98be602e46bfd29",
-          "macos-x86_64", "53ad76e400786515e2edcaed2f01271dda846316390b761fadbd2dcf56aa4713",
-          "linux-x86_64", "b959baa1d8dc88861b1edb337b8587178cdcb12d60b4998f9d10b6a82052d5d7",
-          "linux-aarch64", "ea03d39541e478fab5974253c461e1cb5d77742f69e40cf96e3fad5bc309a37c",
-          "windows-x86_64", "51581189d52066b4dfc6631f6d7a3eab7dedc2260656ab09ca97ab3fb8165983");
 
   private static Path resolved;
 
@@ -45,55 +34,74 @@ final class SqliteVecLocator {
     if (override != null && !override.isBlank()) {
       return Paths.get(override);
     }
-    String os = osName();
-    String arch = archName();
-    String key = os + "-" + arch;
-    String expected = SHA256.get(key);
-    if (expected == null) {
-      throw new IOException("No pinned sqlite-vec build for " + key);
-    }
-    String libName = "vec0." + (os.equals("macos") ? "dylib" : os.equals("windows") ? "dll" : "so");
     if (resolved != null) {
       return resolved;
     }
-    // Only the archive is cached; it is re-verified against the pinned SHA-256 on every JVM start
-    // and extracted into a fresh private temp dir, so a tampered cache can never be loaded.
+    String os = osName();
+    String key = os + "-" + archName();
+    String libName = "vec0." + (os.equals("macos") ? "dylib" : os.equals("windows") ? "dll" : "so");
+    String archiveName = "sqlite-vec-" + VERSION + "-loadable-" + key + ".tar.gz";
+    String cacheOverride = System.getProperty("buddyai.sqlitevec.cache");
     Path cacheDir =
-        Paths.get(System.getProperty("user.home"), ".cache", "buddyai-test", "sqlite-vec", VERSION, key);
-    Path cachedArchive = cacheDir.resolve("sqlite-vec-" + VERSION + "-loadable-" + key + ".tar.gz");
-    byte[] archive = null;
-    if (Files.isRegularFile(cachedArchive)) {
-      archive = Files.readAllBytes(cachedArchive);
-      if (!sha256(archive).equals(expected)) {
-        archive = null; // stale or tampered: fetch again
-      }
+        cacheOverride != null && !cacheOverride.isBlank()
+            ? Paths.get(cacheOverride)
+            : Paths.get(System.getProperty("user.home"), ".cache", "buddyai-test", "sqlite-vec", VERSION);
+    Path checksums = Paths.get(System.getProperty("basedir", "."), "sqlite-vec.sha256");
+    resolved = resolve(checksums, cacheDir, archiveName, libName);
+    return resolved;
+  }
+
+  /** Verifies {@code cacheDir/archiveName} against {@code checksums} and extracts {@code libName}. */
+  static Path resolve(Path checksums, Path cacheDir, String archiveName, String libName)
+      throws IOException {
+    String expected = pinned(checksums, archiveName);
+    Path archivePath = cacheDir.resolve(archiveName);
+    if (!Files.isRegularFile(archivePath)) {
+      throw new IOException(
+          "sqlite-vec archive "
+              + archiveName
+              + " not found in "
+              + cacheDir
+              + ". Tests never download it; run scripts/fetch-sqlite-vec.sh"
+              + " (Windows: scripts/fetch-sqlite-vec.ps1) once, then re-run.");
     }
-    if (archive == null) {
-      String url =
-          "https://github.com/asg017/sqlite-vec/releases/download/v"
-              + VERSION
-              + "/sqlite-vec-"
-              + VERSION
-              + "-loadable-"
-              + key
-              + ".tar.gz";
-      archive = download(url);
-      String actual = sha256(archive);
-      if (!actual.equals(expected)) {
-        throw new IOException("sqlite-vec archive checksum mismatch for " + key + ": " + actual);
-      }
-      Files.createDirectories(cacheDir);
-      Path tmp = Files.createTempFile(cacheDir, "archive", ".tmp");
-      Files.write(tmp, archive);
-      Files.move(tmp, cachedArchive, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+    byte[] archive = Files.readAllBytes(archivePath);
+    String actual = sha256(archive);
+    if (!actual.equals(expected)) {
+      throw new IOException(
+          "sqlite-vec archive checksum mismatch for "
+              + archiveName
+              + " (expected "
+              + expected
+              + ", got "
+              + actual
+              + "). Delete "
+              + archivePath
+              + " and re-run scripts/fetch-sqlite-vec.sh.");
     }
     Path libDir = Files.createTempDirectory("buddyai-sqlite-vec-");
     Path lib = libDir.resolve(libName);
     Files.write(lib, extract(archive, libName));
     libDir.toFile().deleteOnExit(); // hooks run in reverse order: file first, then its dir
     lib.toFile().deleteOnExit();
-    resolved = lib;
     return lib;
+  }
+
+  private static String pinned(Path checksums, String archiveName) throws IOException {
+    if (!Files.isRegularFile(checksums)) {
+      throw new IOException("Checksum file not found: " + checksums.toAbsolutePath());
+    }
+    for (String line : Files.readAllLines(checksums)) {
+      String t = line.trim();
+      if (t.isEmpty() || t.startsWith("#")) {
+        continue;
+      }
+      String[] parts = t.split("\\s+", 2);
+      if (parts.length == 2 && parts[1].trim().equals(archiveName)) {
+        return parts[0].toLowerCase(Locale.ROOT);
+      }
+    }
+    throw new IOException("No pinned checksum for " + archiveName + " in " + checksums);
   }
 
   private static String osName() {
@@ -106,29 +114,6 @@ final class SqliteVecLocator {
   private static String archName() {
     String arch = System.getProperty("os.arch").toLowerCase(Locale.ROOT);
     return (arch.equals("aarch64") || arch.equals("arm64")) ? "aarch64" : "x86_64";
-  }
-
-  private static byte[] download(String url) throws IOException {
-    try (HttpClient client =
-        HttpClient.newBuilder()
-            .followRedirects(HttpClient.Redirect.NORMAL)
-            .connectTimeout(java.time.Duration.ofSeconds(30))
-            .build()) {
-      HttpResponse<byte[]> response =
-          client.send(
-              HttpRequest.newBuilder(URI.create(url))
-                  .timeout(java.time.Duration.ofMinutes(3))
-                  .GET()
-                  .build(),
-              HttpResponse.BodyHandlers.ofByteArray());
-      if (response.statusCode() != 200) {
-        throw new IOException("Download of " + url + " failed: HTTP " + response.statusCode());
-      }
-      return response.body();
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
-      throw new IOException("Interrupted while downloading " + url, e);
-    }
   }
 
   private static String sha256(byte[] data) throws IOException {
