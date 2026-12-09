@@ -48,6 +48,7 @@ public final class ArchitectureRules {
     CONNECTOR_SPI("connector.spi.."),
     CONNECTOR_SDK("connector.sdk.."),
     CONNECTOR_TCK("connector.tck.."),
+    CORE_STORAGE("core.storage.."),
     CORE_AUDIT("core.audit.."),
     CORE_MEMORY("core.memory.."),
     CORE_SECURITY("core.security.."),
@@ -106,8 +107,9 @@ public final class ArchitectureRules {
     rows.add(row(Mod.CONNECTOR_SPI, Mod.COMMON, Mod.CONTRACTS));
     rows.add(row(Mod.CONNECTOR_SDK, Mod.COMMON, Mod.CONTRACTS, Mod.CONNECTOR_SPI, Mod.SECRET_CLIENT));
     rows.add(row(Mod.CONNECTOR_TCK, Mod.COMMON, Mod.CONTRACTS, Mod.CONNECTOR_SPI, Mod.CONNECTOR_SDK));
-    rows.add(row(Mod.CORE_AUDIT, Mod.COMMON, Mod.CONTRACTS));
-    rows.add(row(Mod.CORE_MEMORY, Mod.COMMON, Mod.CONTRACTS, Mod.CORE_AUDIT));
+    rows.add(row(Mod.CORE_STORAGE, Mod.COMMON));
+    rows.add(row(Mod.CORE_AUDIT, Mod.COMMON, Mod.CONTRACTS, Mod.CORE_STORAGE));
+    rows.add(row(Mod.CORE_MEMORY, Mod.COMMON, Mod.CONTRACTS, Mod.CORE_STORAGE, Mod.CORE_AUDIT));
     rows.add(row(Mod.CORE_SECURITY, Mod.COMMON, Mod.CONTRACTS, Mod.CORE_AUDIT, Mod.CORE_MEMORY));
     rows.add(row(Mod.CORE_LLM, Mod.COMMON, Mod.CONTRACTS, Mod.CORE_SECURITY));
     rows.add(row(Mod.CORE_MCP_HOST, Mod.COMMON, Mod.CONTRACTS, Mod.CORE_SECURITY, Mod.SECRET_CLIENT));
@@ -145,6 +147,7 @@ public final class ArchitectureRules {
             Mod.CONTRACTS,
             Mod.SECRET_CLIENT,
             Mod.SURFACES,
+            Mod.CORE_STORAGE,
             Mod.CORE_AUDIT,
             Mod.CORE_MEMORY,
             Mod.CORE_SECURITY,

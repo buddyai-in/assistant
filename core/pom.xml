@@ -14,6 +14,7 @@
   <name>BuddyAI Core</name>
 
   <modules>
+    <module>buddyai-core-storage</module>
     <module>buddyai-core-audit</module>
     <module>buddyai-core-memory</module>
     <module>buddyai-core-security</module>
@@ -54,6 +55,27 @@
                     <include>in.buddyai:buddyai-core-*</include>
                     <include>in.buddyai:buddyai-surface-*</include>
                   </includes>
+                </bannedDependencies>
+              </rules>
+              <fail>true</fail>
+            </configuration>
+          </execution>
+          <!-- ADR-001 Amendment 4: only core-audit, core-memory and core-app (and tests/*) may use core-storage;
+               those three set this execution's phase to none. -->
+          <execution>
+            <id>enforce-core-storage-users</id>
+            <phase>validate</phase>
+            <goals>
+              <goal>enforce</goal>
+            </goals>
+            <configuration>
+              <rules>
+                <bannedDependencies>
+                  <searchTransitive>false</searchTransitive>
+                  <message>ADR-001 Amendment 4: core-storage may be used only by core-audit, core-memory, core-app and tests/*.</message>
+                  <excludes>
+                    <exclude>in.buddyai:buddyai-core-storage</exclude>
+                  </excludes>
                 </bannedDependencies>
               </rules>
               <fail>true</fail>

@@ -45,6 +45,15 @@ class NegativeFixtureTest {
     assertThat(evaluate(ArchitectureRules::rule1PackageDependencies, "r1.good").hasViolation()).isFalse();
   }
 
+  @Test
+  void rule1RejectsCoreSecurityUsingStorageAndStorageUsingAudit() {
+    EvaluationResult r = evaluate(ArchitectureRules::rule1PackageDependencies, "r1.bad");
+    String d = details(r);
+    // ADR-001 Amendment 4: only audit, memory and app may use core-storage; storage depends on common only.
+    assertThat(d).contains("security.StorageUser").contains("core.storage.StorageThing");
+    assertThat(d).contains("storage.StorageThing").contains("core.audit.AuditThing");
+  }
+
   // ---- rule 2: core isolation ----
 
   @Test

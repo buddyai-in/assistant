@@ -1,0 +1,10 @@
+# Litestream supply-chain pin (CP-P1-04, ADR-008 section 3). Linux and macOS only; there is no Windows build in use.
+# origin:      https://github.com/benbjohnson/litestream/releases/download/v0.5.20/
+# release-tag: v0.5.20
+# recorded:    2026-12-10 (hashes computed from our own download of each archive and equal to the upstream
+#              checksums.txt and to the GitHub release asset digests)
+# Fetch with scripts/fetch-litestream.sh; tests only read the verified cache and never download.
+9427b9027d4e6bd144685d94e739445f5899000e333dc3c894c9f30edf0d16ce  litestream-0.5.20-darwin-arm64.tar.gz
+6c52979a1eed0c3273f6ebecb1a61a69c4d5d334b2ad17f750e5b00d1f927b9c  litestream-0.5.20-darwin-x86_64.tar.gz
+3d6161620c67fbaa040e17a3cc829216199ecb6b0e0773d77ea93b0c75230328  litestream-0.5.20-linux-arm64.tar.gz
+4e1688865b0b3e064de9ca3c6b4145389c4835b05c416e584f034b9c3bf424f6  litestream-0.5.20-linux-x86_64.tar.gz

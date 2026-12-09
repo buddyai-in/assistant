@@ -11,11 +11,53 @@
 
   <artifactId>buddyai-core-memory</artifactId>
   <name>buddyai-core-memory</name>
+
+  <dependencies>
+    <dependency>
+      <groupId>in.buddyai</groupId>
+      <artifactId>buddyai-core-storage</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.jooq</groupId>
+      <artifactId>jooq</artifactId>
+    </dependency>
+    <!-- ADR-006 section 5: local embeddings. MIT and Apache-2.0; the model itself is fetched by script, not a dependency. -->
+    <dependency>
+      <groupId>com.microsoft.onnxruntime</groupId>
+      <artifactId>onnxruntime</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>ai.djl.huggingface</groupId>
+      <artifactId>tokenizers</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.assertj</groupId>
+      <artifactId>assertj-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
   <build>
     <plugins>
       <plugin>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <systemPropertyVariables>
+            <!-- DJL tokenizers: no native download and no writes to ~/.djl.ai during tests. The runtime sets the
+                 same flag with its cache under ~/.buddyai (CP-P1-13). -->
+            <ai.djl.offline>true</ai.djl.offline>
+            <ENGINE_CACHE_DIR>${project.build.directory}/djl</ENGINE_CACHE_DIR>
+            <basedir>${project.basedir}</basedir>
+          </systemPropertyVariables>
+        </configuration>
+      </plugin>
+      <plugin>
         <artifactId>maven-enforcer-plugin</artifactId>
         <executions>
+          <execution>
+            <id>enforce-core-storage-users</id>
+            <phase>none</phase>
+          </execution>
           <execution>
             <id>enforce-module-deps</id>
             <phase>validate</phase>
@@ -27,13 +69,14 @@
                 <bannedDependencies>
                   <!-- Direct dependencies only: transitive reach does not grant permission (ADR-001 section 3). -->
                   <searchTransitive>false</searchTransitive>
-                  <message>ADR-001 section 3: core-memory may depend only on common, contracts, core-audit.</message>
+                  <message>ADR-001 section 3: core-memory may depend only on common, contracts, core-storage, core-audit.</message>
                   <excludes>
                     <exclude>in.buddyai:*</exclude>
                   </excludes>
                   <includes>
                     <include>in.buddyai:buddyai-common</include>
                     <include>in.buddyai:buddyai-contracts</include>
+                    <include>in.buddyai:buddyai-core-storage</include>
                     <include>in.buddyai:buddyai-core-audit</include>
                   </includes>
                 </bannedDependencies>
@@ -42,6 +85,56 @@
             </configuration>
           </execution>
         </executions>
+      </plugin>
+      <!-- jOOQ codegen from this module's SQLite migrations; DDL is parsed by jOOQ itself, no database, no Docker (ADR-004 choice 3, ADR-006 section 3). -->
+      <plugin>
+        <groupId>org.jooq</groupId>
+        <artifactId>jooq-codegen-maven</artifactId>
+        <executions>
+          <execution>
+            <id>jooq-codegen</id>
+            <phase>generate-sources</phase>
+            <goals>
+              <goal>generate</goal>
+            </goals>
+          </execution>
+        </executions>
+        <configuration>
+          <generator>
+            <database>
+              <name>org.jooq.meta.extensions.ddl.DDLDatabase</name>
+              <properties>
+                <property>
+                  <key>scripts</key>
+                  <value>${project.basedir}/src/main/resources/db/migration/memory/sqlite/*.sql</value>
+                </property>
+                <property>
+                  <key>sort</key>
+                  <value>flyway</value>
+                </property>
+                <property>
+                  <key>parseDialect</key>
+                  <value>SQLITE</value>
+                </property>
+                <property>
+                  <key>defaultNameCase</key>
+                  <value>lower</value>
+                </property>
+              </properties>
+            </database>
+            <generate>
+              <generatedAnnotation>false</generatedAnnotation>
+              <deprecated>false</deprecated>
+              <pojos>false</pojos>
+              <daos>false</daos>
+              <fluentSetters>false</fluentSetters>
+            </generate>
+            <target>
+              <packageName>in.buddyai.assistant.core.memory.db</packageName>
+              <directory>${project.build.directory}/generated-sources/jooq</directory>
+            </target>
+          </generator>
+        </configuration>
       </plugin>
     </plugins>
   </build>

@@ -43,6 +43,8 @@ Coordination (no ADR needed): CP-P1-20/21 create the `approvals` and `standing_a
 | CP-P1-04 | `scripts/fetch-litestream.sh` with a pinned sha256 per OS/arch (Linux, macOS only; no Windows build, ADR-008 §3), following the sqlite-vec pattern. Record the pinned Litestream version in ADR-008. | dev-foundation | CP-P1-01, NA-9 | `LitestreamLocatorTest`: right binary per OS/arch; a wrong hash fails closed. Runs on CI Linux and macOS. | Todo |
 | CP-P1-41 | Carry-over P1-3: spot-check that every invariant row in contracts-spec §2–9 has a named test. Report gaps to the architect. | tl-core-platform | none | Checklist appended to `gate-P1-report.md`. Missing tests are filed as tasks, and each new test is red before it is fixed. | Todo |
 
+Note on CP-P1-03 (dev-foundation, 2026-12-10): the DJL tokenizers 0.41.0 jar bundles natives for linux x86_64/aarch64, macOS aarch64 and Windows x86_64 only. **There is no darwin-x86_64 (Intel Mac) native**, so Intel Macs are unsupported for embeddings unless a fallback is chosen. Tests run with `ai.djl.offline=true` and `ENGINE_CACHE_DIR=target/djl` (core-memory surefire). **CP-P1-13 must set the same offline flag at runtime, with the engine cache under `~/.buddyai`**, so the app never downloads natives or writes to `~/.djl.ai`.
+
 ### Storage runtime (shared by memory and audit)
 
 | ID | Task | Owner | Depends on | Acceptance test | Status |
