@@ -209,3 +209,19 @@ Recorded at the architect review of CP-P0-10..12 (branch `core-platform/CP-P0-10
 | 7 | Invoker ITs and the BOM | **Accepted with follow-up.** The ITs need `buddyai-bom` installed from the reactor; CI always builds the full reactor (no `-pl` on IT jobs). Follow-up (CP-P0-10, before P1): declare `buddyai-bom` as a `pom`-type dependency of the IT module so reactor ordering is explicit rather than incidental. |
 | 8 | Version-alignment test | **Accepted, watch item.** The test runs `mvn help:effective-pom` via `maven.home` (`bin/mvn`, `bin/mvn.cmd` on Windows). dev-qa checks the first Windows CI run and reports in the gate report; if it fails, fix the launcher, do not skip the test on Windows. |
 | 9 | MCP SDK ban (§4 row 2) | **Required.** Missing from the first CP-P0-10 submission; being added in the review fixes, with an invoker IT fixture that fails. CP-P0-10 is not Done until it lands. |
+
+## Amendment 4 (2026-12-09)
+
+Recorded with ADR-006 (core-platform-P1 NA-1).
+
+- New module `core/buddyai-core-storage`, package `in.buddyai.assistant.core.storage`, JPMS-free like the other core modules. It contains only the shared storage runtime listed in ADR-006 §1.
+- Table 3 rows, replacing the old ones:
+
+| Module | May depend on (internal) |
+|---|---|
+| core-storage | common |
+| core-audit | common, contracts, core-storage |
+| core-memory | common, contracts, core-storage, core-audit |
+
+- Only core-audit, core-memory, core-app and tests/* may depend on core-storage. The core group POM's `bannedDependencies` bans it for every other core module, and an invoker IT fixture (core-security depending on core-storage) must fail. The ArchUnit layer rule gets the same row. Rule 2 (no access to `core..` from outside core) already covers it.
+- CLAUDE.md's dependency summary predates this amendment. The owner updates it. Until then this table is authoritative.

@@ -1,0 +1,105 @@
+# ADR-007: Audit chain: record format, keys, append API, anchors and lockdown
+
+- Status: Accepted
+- Date: 2026-12-09
+- Owner: architect
+- Implements: dev-audit (CP-P1-24..34), dev-memory (CP-P1-23); P2 dev-secrets, dev-policy; P3 dev-orchestrator, dev-surfaces; P4 dev-edge
+- Resolves: core-platform-P1 NA-2, NA-5, NA-7, NA-8. Details ADR-004 choice 7.
+
+## Context
+
+ADR-004 fixed a hash chain with per-record AES-256-GCM payloads under per-subject data keys wrapped by a broker-held master key. The secret broker arrives in P2 and the device agent in P4, but P1 has to ship the chain, its verifier, anchors and the lockdown behaviour now, without putting a key in env, config or a file (CLAUDE.md rule 5).
+
+## Decision
+
+### 1. Record header (binding input for `docs/specs/audit-spec.md`, CP-P1-24)
+
+`hash = SHA-256(JCS(header))`. The header is a JSON object with exactly these members:
+
+| Member | Value |
+|---|---|
+| `v` | `1` |
+| `seq` | integer, 1-based, no gaps |
+| `eventId` | ULID, unique |
+| `eventType` | catalogue code string (§3) |
+| `recordedAt` | integer epoch millis, from the injected `InstantSource` |
+| `observedAt` | integer epoch millis, from the entry's provenance (contracts-spec ruling 12) |
+| `keyId` | ULID of the data key that encrypted the payload |
+| `payloadDigest` | `"sha256:<hex>"` over the stored payload bytes (`nonce ‖ ciphertext ‖ tag`) |
+| `prevHash` | `"sha256:<hex>"` of the previous header; for `seq` 1, 64 zeros |
+
+The header has **no subject id**. Only `keyId` is stored, and only `subject_keys` maps keys to subjects. After a forget that mapping row is gone (ADR-008).
+
+### 2. Keys and cipher (NA-2)
+
+- **Subject** = the person whose personal data a payload may contain. It is one of `owner`, `system` (no personal data), or the ULID of a person entity in memory. A record has exactly one subject. If an event concerns the owner and another person, the subject is the other person, so forgetting that person shreds it. If an event concerns several other people, the producer writes one record per person, or puts only memory ids in the payload.
+- **DEK:** random AES-256 per subject, stored wrapped in `subject_keys(key_id, subject_id, kek_id, wrapped_dek, created_at)` in the same database. A subject gets a new `keyId` after 2^31 records under one DEK (the GCM random-nonce limit with margin).
+- **Payload cipher:** AES-256-GCM, a random 96-bit nonce per record, a 128-bit tag. AAD = UTF-8 of JCS `{"eventId","eventType","keyId","seq","v":1}`.
+- **KEK interface** (core-audit, `in.buddyai.assistant.core.audit.spi`):
+  ```java
+  public interface KeyEncryptionKeyProvider {
+    String currentKekId();
+    byte[] wrap(String kekId, byte[] dek, byte[] aad);     // aad = JCS {"keyId","subjectId","v":1}
+    byte[] unwrap(String kekId, byte[] wrapped, byte[] aad);
+  }
+  ```
+  The provider does the wrapping, so in P2 the KEK never leaves the broker.
+- **P1 KEK source: none in production.** P1 ships only an in-memory test provider (test scope). No KEK from a file, env var or config, ever. Nothing in P1 runs outside tests, because core-app wiring is P3.
+- **`NEVER_LOG` fields:** the producer names them by JSON Pointer. Before encryption, each one is replaced by `{"redacted":"NEVER_LOG","hmac":"hmac-sha256:<hex>"}`, keyed with `HKDF-SHA256(DEK, info="buddyai/audit/redact/v1")`. This refines ADR-002's "digest". A plain digest of an OTP or PIN can be brute-forced, and a DEK-keyed HMAC also stops being linkable once the subject is shredded.
+
+### 3. Append API and event catalogue (NA-5) — no contracts change
+
+Exported package `in.buddyai.assistant.core.audit.api`:
+
+```java
+public interface AuditLog {
+  AuditReceipt append(Tx tx, AuditEntry entry);  // inside the caller's unit of work (atomic with the change)
+  AuditReceipt append(AuditEntry entry);         // own unit of work
+}
+public record AuditEntry(AuditEventType type, SubjectRef subject, Instant observedAt,
+                         @Nullable Ulid correlationId, CanonicalJson payload, Set<String> neverLogPointers) {}
+public record AuditReceipt(long seq, Ulid eventId, Sha256Digest hash) {}
+public sealed interface SubjectRef { /* owner(), system(), entity(Ulid) */ }
+public enum AuditEventType { /* each constant has a stable code(), e.g. "memory.fact.written" */ }
+```
+
+- Payloads hold **metadata only**: ids, hashes, states, capability ids. No message bodies. The canonical payload is at most 16 KiB.
+- `event_type` is stored as `TEXT` without a `CHECK`. Java rejects unknown types on append, so adding a type is a code change, not a migration. The P1 catalogue covers fact written, proposed, promoted and rejected; approval created, granted, denied, withdrawn, consumed and expired (the archive record carries the binding hash and final state); standing approval used, revoked and invalidated; subject forget requested and subject forgotten; integrity lockdown and acknowledged. dev-audit lists the codes in audit-spec.
+- **Contracts stay unchanged.** In P1 every caller is a core module that may depend on core-audit (memory; security in P2). The secret broker (ADR-002 decision 6) runs out of process. It sends metadata over its IPC to core, and a core-app adapter appends `secret.*` events in P2. The broker never depends on core-audit or on an audit type in contracts. A contracts `AuditSink` would be added only if a non-core module had to append in process, and none is known.
+
+### 4. Anchors (NA-7)
+
+- **Algorithm:** Ed25519 (JDK `Signature.getInstance("Ed25519")`).
+- **Anchor statement:** JCS `{"v":1,"installId","seq","hash","recordedAt","signerKeyId"}`. The signature covers its UTF-8 bytes. A copy is kept in `audit_anchors`.
+- **SPIs** (core-audit `spi`): `AnchorSigner { String keyId(); PublicKey publicKey(); byte[] sign(byte[] statement); }` and `AnchorSink { void publish(SignedAnchor a); Optional<SignedAnchor> latest(); }`.
+- **Schedule:** an anchor after 100 appends, or 10 minutes after the first unanchored append, whichever comes first; plus one at clean shutdown. No anchor without new appends.
+- **Verification:** take the latest sink anchor with a valid signature. The local record at `anchor.seq` must exist and its hash must equal `anchor.hash`, and the local head must be at or after `anchor.seq`. Otherwise it is truncation or rollback. An anchor with an invalid signature is a forged-anchor incident.
+- **P1 implementations:** a test signer (in-memory key) and `DirectoryAnchorSink`, which writes one file per anchor and fsyncs it. This directory is the P1 stand-in for the second device and should point at another disk or mount. On the same disk it catches accidental rollback, such as restoring an old copy, but not a local attacker. This limit is documented, not hidden.
+
+### 5. Lockdown (NA-8)
+
+- **Triggers:** verifier failure (hash, link, `seq` gap, payload digest); anchor mismatch, truncation or rollback; forged anchor; chain-head mismatch during append; a `subject_keys` unwrap failing its GCM tag check.
+- **Effect:** `LockdownSwitch` (core-storage) is set. Every write unit, memory and audit alike, throws `StorageLockedDownException`; reads work. `IntegrityStatus` ∈ {`VERIFYING`, `OK`, `LOCKED_DOWN`} is exposed, with the open incident.
+  - P2 policy: `LOCKED_DOWN` means deny `TIER_1` and `TIER_2`, and approvals cannot be granted or consumed; `TIER_0` reads are allowed.
+  - `SAFETY_REFLEX` is unaffected (it runs in Home Assistant).
+  - P3: a `CRITICAL` notification goes to the owner.
+- **Recording:** one JCS line per incident in `~/.buddyai/data/integrity/incidents.jsonl`, appended and fsynced, **outside** the database, because the database is suspect and read-only. Fields: `v, incidentId, detectedAt, kind, firstBadSeq?, detail`.
+- **Boot verify:** a blocking **tail verify** from the latest valid anchor to the head (status `VERIFYING`, writes refused, budget ≤ 2 s at the anchor interval above). Then a **full streamed verify** runs in the background, at boot and every 24 h, while writes continue. A failure from either sets lockdown.
+- **Exit always needs the owner.** An open incident keeps the system locked across restarts, even if a later verify passes (for example, after a restore). `IntegrityGuard.acknowledge(incidentId, Provenance)` accepts only `TRUSTED_USER` provenance. It works only if a fresh full verify passes, and either the anchor check passes or the incident is a rollback or truncation the owner accepts. It closes the incident line, appends an `integrity.acknowledged` event and writes a new anchor. If the chain itself stays broken (mid-chain tamper with no clean backup), there is **no exit in P1**.
+
+## Consequences
+
+- P1 cannot run in production. That is intended: core-app does not exist until P3, and the broker-backed KEK and signer come in P2.
+- Lockdown is strict: a lagging replica restore needs an owner acknowledgment.
+- Records that mention several people get split, or carry ids instead of data.
+
+## P2+ follow-ups (named owners)
+
+- **P2, dev-secrets with dev-audit:** a broker-backed `KeyEncryptionKeyProvider` and `AnchorSigner`. Keys are non-exportable; wrap, unwrap and sign are broker operations. The adapter lives in core-app, so core-audit gains no secret-client dependency. KEK rotation re-wraps DEKs. The broker's `secret.*` audit events go over the broker IPC.
+- **P2, dev-policy:** `IntegrityStatus` gates tiers as in §5.
+- **P3, dev-orchestrator / dev-surfaces:** wire `IntegrityGuard` at boot. core-app refuses to start without a broker-backed KEK provider and signer. Acknowledge UI/CLI with step-up. `CRITICAL` lockdown notification. ADR "seal and start a new chain epoch" for unrecoverable tamper.
+- **P4, dev-edge:** a device-agent `AnchorSink` on the paired second device (publish and latest over the mesh), replacing the directory sink. The signer's public key is pinned on that device at pairing.
+
+## Owner to confirm (P1 proceeds on this default)
+
+1. The "second device" that holds the audit anchors is your laptop or desktop running the device agent, once pairing exists in P4. Until then, P1 uses a folder that should be on a different disk.
