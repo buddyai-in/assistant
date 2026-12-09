@@ -84,3 +84,21 @@ The default install (`lite`) must run on a small home server or laptop with no d
 7. Audit payload cipher AES-256-GCM with per-subject data keys wrapped by a master key held by the secret broker (details in dev-audit's P1 design, reviewed by architect).
 8. Exact library versions (jOOQ 3.20.x, Flyway 11.x, sqlite-jdbc 3.5x, sqlite-vec 0.1.x) are pinned by dev-foundation in `buddyai-bom` at P0 to the latest patch releases.
 9. **Decided 2026-12-09 (owner):** test framework is JUnit 6 (Jupiter) in all modules, version managed only in `buddyai-bom` (`org.junit:junit-bom` import); Spring Boot's managed JUnit version must converge with it (enforcer `dependencyConvergence`).
+
+## Amendment 1 (2026-12-09)
+
+Recorded after the team-lead review of CP-P0-02 (merged). Versions below are the ones actually pinned in `bom/pom.xml`; choice 8's version lines are superseded by this table.
+
+| Item | ADR said | Actual | Risk | Ruling |
+|---|---|---|---|---|
+| jOOQ | 3.20.x | 3.21.10 | Low | Accepted. |
+| Flyway (`flyway-core` + database modules) | 11.x | 13.13.0 | Medium | Provisionally accepted, conditional on XQ-P0-03. |
+| sqlite-jdbc | 3.5x | 3.55.0.0 | Low | Accepted. |
+| PostgreSQL JDBC | — | 42.7.15 | Low | Accepted. |
+| HikariCP | — | 7.1.0 | Low | Accepted. |
+| JUnit (choice 9) | JUnit 6 | 6.1.3 | Low | Accepted. |
+| Testcontainers | — | 2.0.5 | Low | Accepted. |
+
+**Flyway 13 condition.** Spring Boot 4.2 expects Flyway 12.11 and Flyway 13's SQLite support is unverified. XQ-P0-03 (in progress) must prove, on Flyway 13.13.0: (a) the `db/migration/sqlite/` and `db/migration/postgresql/` migrations apply on both engines; (b) the SQLite smoke tests (WAL, FTS5, sqlite-vec) pass after migration; (c) core-app's Boot 4.2 Flyway auto-configuration starts against 13.13.0 (or core-app drives Flyway explicitly and that path is tested). Per the ADR-001 Amendment 1 rule, the version comes from `buddyai-bom` for the whole reactor.
+
+**Fallback.** If any of (a)–(c) fails, `buddyai-bom` pins Flyway to the Boot-managed line (12.11.x, latest patch) for the whole reactor, and this amendment is updated with the result. No module may override the Flyway version locally. P0 gate item 6 is not signed off until XQ-P0-03 records which line is in use.

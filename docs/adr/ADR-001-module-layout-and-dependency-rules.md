@@ -166,3 +166,22 @@ Orchestrator ports (`NotificationPort`, `ApprovalChannelPort`, `EventIngressPort
 9. JSON: Jackson 3 (`tools.jackson`) for databind; `buddyai-contracts` depends only on `jackson-annotations`. Nullability: JSpecify annotations.
 10. MCP: `io.modelcontextprotocol.sdk:mcp-bom` imported in `buddyai-bom`, pinned to the latest stable release at P0 start (dev-foundation records the exact version in the BOM).
 11. Spring Boot 4.0.x BOM is imported only in the core-app and surfaces group POMs, not in `buddyai-bom`'s global management, so plain modules cannot pick up Boot-managed versions by accident.
+
+## Amendment 1 (2026-12-09)
+
+Recorded after the team-lead review of CP-P0-01/02 (merged). Versions below are the ones actually pinned; `bom/pom.xml` and the parent `pom.xml` are authoritative.
+
+| Item | ADR said | Actual | Risk | Ruling |
+|---|---|---|---|---|
+| Spring Boot BOM (parent property `spring-boot.version`) | 4.0.x | 4.2.0 | Low | Accepted. Choice 11 is unchanged: the Boot BOM is imported only in core-app and surfaces group POMs. |
+| Jackson (`tools.jackson:jackson-bom`) | Jackson 3 | 3.3.0 (Boot 4.2 manages 3.1.8) | Low–medium | See "Jackson rule" below. |
+| JUnit (`org.junit:junit-bom`) | JUnit 6 | 6.1.3 | Low | Accepted. |
+| MCP Java SDK (`mcp-bom`) | latest stable at P0 | 2.2.0 | Low | Accepted (satisfies choice 10). |
+| Testcontainers BOM | pinned | 2.0.5 | Low | Accepted. |
+| ArchUnit (`archunit-junit5`) | pinned | 1.5.1 | Medium | Untested on JUnit Platform 6. CP-P0-11 must prove the ArchUnit engine is discovered and runs on Platform 6 (a rule that must fail does fail, not "0 tests run"). Fallback if it fails: run rules via plain `archunit` core from ordinary Jupiter tests (`ArchRule.check`), no change to the rules themselves. |
+
+**Jackson rule (single reactor version).** One Jackson version for the whole reactor, owned by `buddyai-bom`. `buddyai-bom` is imported before the Spring Boot BOM in core-app and surfaces, so 3.3.0 wins there too; Boot's managed 3.1.8 is overridden, never mixed. Rationale: Jackson 3 keeps backward compatibility within a major line across minor releases, Boot 4.2 only consumes public databind API, and a split version would mean `buddyai-contracts`/`common` serialize differently in core-app than in tests and connectors. No concrete incompatibility is known. Guard: CP-P0-10's reactor version-alignment test (see P0-kickoff) plus a core-app context-load + JSON round-trip test once core-app has a Boot context. Fallback if a Boot 4.2 incompatibility appears: lower `jackson-bom.version` in `buddyai-bom` to Boot's managed line for the whole reactor — never a per-module override.
+
+**General rule (applies to every library, not only Jackson).** `buddyai-bom` is the single source of versions. Where a library is managed by both `buddyai-bom` and the Boot BOM, the `buddyai-bom` version wins (import order) and core-app/surfaces must resolve exactly the same version as every other module. Enforced by CP-P0-10 (test fails if core-app or surfaces resolve any version different from `buddyai-bom`).
+
+**BOM release coupling.** `buddyai-bom` has no parent and carries a literal `<version>` (`0.1.0-SNAPSHOT`); internal modules are managed as `${project.version}` of the BOM. At every release the BOM version must be bumped together with `buddyai-parent` (same version, same commit). The release script/checklist must verify both match; a mismatch fails the release.
