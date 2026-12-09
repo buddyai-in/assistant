@@ -68,6 +68,16 @@ class EventBoundsTest {
   }
 
   @Test
+  void blankIdentifiersAreRejected() {
+    for (String blank : new String[] {"", " ", "\t"}) {
+      assertThatThrownBy(() -> msg("e", blank, "s", null)).as("conversationId").isInstanceOf(IllegalArgumentException.class);
+      assertThatThrownBy(() -> msg("e", "c", blank, null)).as("senderId").isInstanceOf(IllegalArgumentException.class);
+      assertThatThrownBy(() -> call("v", blank, null, null)).as("callId").isInstanceOf(IllegalArgumentException.class);
+      assertThatThrownBy(() -> frigate(blank, "c", "l", List.of("z"), null)).as("frigateEventId").isInstanceOf(IllegalArgumentException.class);
+    }
+  }
+
+  @Test
   void callEventBounds() {
     bound(() -> call("v", s(256), null, null), () -> call("v", s(257), null, null), "callId");
     bound(() -> call("v", "c", s(256), null), () -> call("v", "c", s(257), null), "remoteParty");
@@ -89,7 +99,18 @@ class EventBoundsTest {
   }
 
   @Test
+  void frigateZonesAndSnapshotRefMustNotBeBlank() {
+    for (String blank : new String[] {"", " ", "\t"}) {
+      assertThatThrownBy(() -> frigate("f", "c", "l", List.of("ok", blank), null)).as("zone '" + blank + "'")
+          .isInstanceOf(IllegalArgumentException.class);
+      assertThatThrownBy(() -> frigate("f", "c", "l", List.of("z"), blank)).as("snapshotRef '" + blank + "'")
+          .isInstanceOf(IllegalArgumentException.class);
+    }
+  }
+
+  @Test
   void haStateBounds() {
+    assertThatThrownBy(() -> ha("off", null)).isInstanceOf(RuntimeException.class);
     bound(() -> ha(null, s(255)), () -> ha(null, s(256)), "newState");
     bound(() -> ha(s(255), "on"), () -> ha(s(256), "on"), "oldState");
   }

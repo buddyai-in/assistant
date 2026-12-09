@@ -1,9 +1,8 @@
 package in.buddyai.assistant.contracts.event;
 
 import static in.buddyai.assistant.contracts.internal.Checks.copyList;
-import static in.buddyai.assistant.contracts.internal.Checks.maxLen;
-import static in.buddyai.assistant.contracts.internal.Checks.maxLenOrNull;
 import static in.buddyai.assistant.contracts.internal.Checks.nonBlank;
+import static in.buddyai.assistant.contracts.internal.Checks.nonBlankOrNull;
 import static in.buddyai.assistant.contracts.internal.Checks.require;
 
 import in.buddyai.assistant.common.id.Ulid;
@@ -36,8 +35,8 @@ public record FrigateDetection(
     zones = copyList("zones", zones);
     require(zones.size() <= 32, "zones must have at most 32 entries");
     for (String z : zones) {
-      maxLen("zones[]", z, 64);
+      nonBlank("zones[]", z, 64);
     }
-    maxLenOrNull("snapshotRef", snapshotRef, 512);
+    nonBlankOrNull("snapshotRef", snapshotRef, 512);
   }
 }

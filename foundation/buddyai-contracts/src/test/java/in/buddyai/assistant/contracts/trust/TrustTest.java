@@ -113,6 +113,14 @@ class TrustTest {
   }
 
   @Test
+  void taintSortsByObservedAtAfterSourceAndOrigin() {
+    Provenance late = new Provenance("surface:a", TrustLevel.TRUSTED_USER, PrivacyClass.CLOUD_OK, ID1, T0.plusSeconds(60));
+    Provenance early = new Provenance("surface:a", TrustLevel.TRUSTED_USER, PrivacyClass.CLOUD_OK, ID1, T0);
+    assertThat(Taint.of(late, early).sources()).containsExactly(early, late);
+    assertThat(Taint.of(early, late).sources()).containsExactly(early, late);
+  }
+
+  @Test
   void taintUnionMinTrustStrictestPrivacy() {
     Taint u = Taint.of(user());
     Taint e = Taint.of(external());
