@@ -58,6 +58,51 @@ jobs:
             **/target/failsafe-reports/
           if-no-files-found: ignore
 
+  # XQ-P0-04 (CI part): golden-vector tests (JCS canonical JSON, approval binding hash) on every OS.
+  # Runs independently of the full verify so a golden-vector regression is visible per OS on its own.
+  golden-vectors:
+    name: golden-vectors (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-amd64, os: ubuntu-latest }
+          - { name: linux-arm64, os: ubuntu-24.04-arm }
+          - { name: macos-arm64, os: macos-latest }
+          - { name: windows-amd64, os: windows-latest }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Run golden-vector tests
+        shell: bash
+        run: >
+          mvn -B test
+          -pl foundation/buddyai-common,foundation/buddyai-contracts -am
+          -Dtest='JcsGoldenTest,GoldenBindingTest,JcsEdgeTest'
+          -Dsurefire.failIfNoSpecifiedTests=false
+      - name: Require all three golden suites to have run
+        shell: bash
+        run: |
+          for t in JcsGoldenTest JcsEdgeTest GoldenBindingTest; do
+            ls foundation/*/target/surefire-reports/TEST-*."$t".xml >/dev/null \
+              || { echo "golden suite $t produced no report" >&2; exit 1; }
+          done
+      - name: Upload golden-vector reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: golden-vector-reports-${{ matrix.name }}
+          path: foundation/*/target/surefire-reports/
+          if-no-files-found: error
+
   # XQ-P0-02: multi-arch image build, no push.
   image:
     name: image (core-app, linux/amd64 + linux/arm64)
