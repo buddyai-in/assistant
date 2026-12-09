@@ -1,0 +1,10 @@
+/** BuddyAI public contracts: value types, enums, sealed events and surface ports. */
+module in.buddyai.assistant.contracts {
+  requires transitive in.buddyai.assistant.common;
+  requires transitive com.fasterxml.jackson.annotation;
+  requires static org.jspecify;
+
+  exports in.buddyai.assistant.contracts.trust;
+  exports in.buddyai.assistant.contracts.risk;
+  exports in.buddyai.assistant.contracts.capability;
+}
