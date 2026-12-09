@@ -127,6 +127,7 @@
       <!-- Internal modules (so module POMs never carry a version) -->
       <dependency><groupId>in.buddyai</groupId><artifactId>buddyai-apple-pack</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>in.buddyai</groupId><artifactId>buddyai-architecture-tests</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>in.buddyai</groupId><artifactId>buddyai-bom</artifactId><version>${project.version}</version><type>pom</type></dependency>
       <dependency><groupId>in.buddyai</groupId><artifactId>buddyai-common</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>in.buddyai</groupId><artifactId>buddyai-common</artifactId><version>${project.version}</version><type>test-jar</type></dependency>
       <dependency><groupId>in.buddyai</groupId><artifactId>buddyai-connector-sdk-java</artifactId><version>${project.version}</version></dependency>
