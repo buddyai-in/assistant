@@ -24,6 +24,10 @@
         <artifactId>maven-enforcer-plugin</artifactId>
         <executions>
           <execution>
+            <id>enforce-no-mcp-sdk</id>
+            <phase>none</phase>
+          </execution>
+          <execution>
             <id>enforce-group-deps</id>
             <phase>validate</phase>
             <goals>

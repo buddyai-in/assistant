@@ -39,15 +39,25 @@ final class EffectivePoms {
               ? "mvn"
               : Path.of(mavenHome, "bin", System.getProperty("os.name").startsWith("Windows") ? "mvn.cmd" : "mvn")
                   .toString();
-      Process p =
-          new ProcessBuilder(
-                  mvn, "-B", "-q", "-pl", module, "help:effective-pom", "-Doutput=" + out.toAbsolutePath())
-              .directory(root.toFile())
-              .redirectErrorStream(true)
-              .start();
-      String log = new String(p.getInputStream().readAllBytes());
-      if (!p.waitFor(5, TimeUnit.MINUTES) || p.exitValue() != 0) {
-        throw new IOException("mvn help:effective-pom failed for " + module + ":\n" + log);
+      Path logFile = Files.createTempFile("effective-pom-log-", ".txt");
+      try {
+        Process p =
+            new ProcessBuilder(
+                    mvn, "-B", "-q", "-pl", module, "help:effective-pom", "-Doutput=" + out.toAbsolutePath())
+                .directory(root.toFile())
+                .redirectErrorStream(true)
+                .redirectOutput(logFile.toFile())
+                .start();
+        if (!p.waitFor(5, TimeUnit.MINUTES)) {
+          p.destroyForcibly();
+          throw new IOException("mvn help:effective-pom timed out after 5 minutes for " + module);
+        }
+        if (p.exitValue() != 0) {
+          throw new IOException(
+              "mvn help:effective-pom failed for " + module + ":\n" + Files.readString(logFile));
+        }
+      } finally {
+        Files.deleteIfExists(logFile);
       }
       return parse(out);
     } catch (InterruptedException e) {
