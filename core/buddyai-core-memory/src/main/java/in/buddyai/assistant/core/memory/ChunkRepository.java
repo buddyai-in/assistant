@@ -50,9 +50,13 @@ public final class ChunkRepository {
         .map(ChunkRepository::toChunk);
   }
 
-  /** Deletes the row and returns the number of rows removed (0 or 1). */
+  /**
+   * Deletes the row and its vector in the same unit of work (PostgreSQL has no FK cascade to the
+   * vector table) and returns the number of chunk rows removed (0 or 1).
+   */
   public int delete(String id) {
     Objects.requireNonNull(id, "id");
+    new VectorIndex(dsl).delete(id);
     return dsl.deleteFrom(MEMORY_CHUNKS).where(MEMORY_CHUNKS.ID.eq(id)).execute();
   }
 
