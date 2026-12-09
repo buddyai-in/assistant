@@ -1,0 +1,2 @@
+import java.util.*;
+public class Clean { public String hello(String n){ return "hello " + n.toUpperCase(Locale.ROOT); } }

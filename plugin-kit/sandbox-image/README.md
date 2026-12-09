@@ -1,1 +1,1 @@
-Sandbox image for generated plugins (distroless JRE 25 + JBang). Dockerfile only; not a Java module and not in the Maven reactor. Owned by dev-skillbuilder (XQ-P0-06).
+Sandbox image for generated plugins (distroless JRE 25, JBang used in the build stage only). Dockerfile only; not a Java module and not in the Maven reactor. Owned by dev-skillbuilder (XQ-P0-06). See `docs/spikes/XQ-P0-06.md` for the build command, pinned digests and run evidence.

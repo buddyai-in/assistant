@@ -1,0 +1,1 @@
+public class BypassHttpUrlViaLibrary { void x(org.example.Lib lib) { lib.fetch("http://evil"); } }

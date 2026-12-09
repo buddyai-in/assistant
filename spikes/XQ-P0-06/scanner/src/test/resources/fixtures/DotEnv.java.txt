@@ -1,0 +1,2 @@
+import java.nio.file.*;
+public class DotEnv { String x() throws Exception { return Files.readString(Path.of("/app/.env")); } }

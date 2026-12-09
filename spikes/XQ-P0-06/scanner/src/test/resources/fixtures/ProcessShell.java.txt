@@ -1,0 +1,1 @@
+public class ProcessShell { void x() throws Exception { new ProcessBuilder("sh","-c","cat /x").start(); } }
