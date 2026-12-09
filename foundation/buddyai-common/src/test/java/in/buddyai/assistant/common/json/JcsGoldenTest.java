@@ -24,9 +24,7 @@ class JcsGoldenTest {
 
   @Test
   void v1_rfc8785_numbers_escapes_literals() {
-    // TODO(contracts-spec section 10, V1): the spec's printed input has a corrupted string tail
-    // (unescaped quote; not valid JSON). v1-input.json uses the RFC 8785 section 3.2.2 tail
-    // (B as u0042, quote as u0022, backslash as u005C, then escaped backslash, quote, slash).
+    // Spec V1 input was corrected (RFC 8785 section 3.2.2 tail); v1-input.json matches the spec.
     // Expected canonical string, hex and hash below are the spec's, unchanged.
     String canonical = Jcs.canonicalize(resource("v1-input.json"));
     assertThat(canonical)
