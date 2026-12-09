@@ -46,6 +46,20 @@
       </exclusions>
     </dependency>
     <dependency>
+      <groupId>in.buddyai</groupId>
+      <artifactId>buddyai-core-memory</artifactId>
+      <scope>test</scope>
+      <exclusions>
+        <!-- DJL (via core-memory) pulls commons-compress 1.27.1, which wins Maven mediation over the 1.28.0 that
+             Testcontainers needs and drops commons-lang3: Testcontainers then fails with NoClassDefFoundError.
+             The tokenizer is not used in these tests; Testcontainers brings its own commons-compress. -->
+        <exclusion>
+          <groupId>org.apache.commons</groupId>
+          <artifactId>commons-compress</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
       <groupId>org.flywaydb</groupId>
       <artifactId>flyway-core</artifactId>
       <scope>test</scope>
