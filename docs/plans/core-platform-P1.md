@@ -137,3 +137,14 @@ Coordination (no ADR needed): CP-P1-20/21 create the `approvals` and `standing_a
 - Second-device anchor transport over the device-agent (`AnchorSink` on the paired device, signer public key pinned at pairing): P4 (dev-edge).
 - Windows Litestream (if an official build appears) and PostgreSQL backup guidance: P8.
 - ADR-004 condition (c), Flyway 13.13.0 under Boot 4.2 in core-app: stays a P3 check (tl-core-platform). No P1 module uses Boot's Flyway auto-configuration.
+
+## Owner decisions (2026-12-09)
+
+All four "owner to confirm" defaults from the architect's P1 rulings were accepted:
+
+1. Forgotten data may remain in backups for at most 7 days (ADR-008).
+2. Embedding model: `multilingual-e5-small`, fp32 ONNX, 384 dimensions (ADR-006).
+3. Anchor "second device": the owner's laptop running the device agent from P4; until then, a folder on a different disk or USB drive (ADR-007).
+4. CLAUDE.md dependency summary updated with `core-storage`.
+
+Also accepted with the rulings: Windows installs use daily `VACUUM INTO` snapshots instead of Litestream (CP-P1-42); PostgreSQL installs manage their own backups in P1.

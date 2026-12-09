@@ -224,4 +224,4 @@ Recorded with ADR-006 (core-platform-P1 NA-1).
 | core-memory | common, contracts, core-storage, core-audit |
 
 - Only core-audit, core-memory, core-app and tests/* may depend on core-storage. The core group POM's `bannedDependencies` bans it for every other core module, and an invoker IT fixture (core-security depending on core-storage) must fail. The ArchUnit layer rule gets the same row. Rule 2 (no access to `core..` from outside core) already covers it.
-- CLAUDE.md's dependency summary predates this amendment. The owner updates it. Until then this table is authoritative.
+- CLAUDE.md's dependency summary was updated by the owner on 2026-12-09 to match this table.

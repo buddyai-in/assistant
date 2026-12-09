@@ -23,7 +23,8 @@ Team charter and task split: docs/TEAM.md. Architecture decisions: docs/adr/.
 
 ## Dependency rules (enforced by maven-enforcer + ArchUnit)
 - foundation -> nothing internal except common/contracts.
-- core-audit -> contracts. core-memory -> contracts, audit. core-security -> contracts, audit, memory (read-only).
+- core-storage -> common only. Only core-audit, core-memory, core-app and tests/* may depend on it (ADR-001 Amendment 4, ADR-006).
+- core-audit -> common, contracts, core-storage. core-memory -> common, contracts, core-storage, core-audit. core-security -> contracts, audit, memory (read-only).
 - core-llm -> contracts, security. core-mcp-host -> contracts, security, secret-client.
 - core-orchestrator -> core modules above. surfaces -> contracts + orchestrator ports.
 - connectors, edge, mcp servers -> contracts, connector-sdk, secret-client. Never core.
