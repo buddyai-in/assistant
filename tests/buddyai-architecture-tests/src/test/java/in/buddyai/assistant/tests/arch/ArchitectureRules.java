@@ -300,13 +300,14 @@ public final class ArchitectureRules {
   // Rule 7: contracts are immutable value types.
   // ---------------------------------------------------------------------------------------------
 
-  /** contracts-spec section 4: the one public static holder in contracts (not a record or enum). */
-  static final String STATIC_CATALOG = "CapabilityCatalog";
+  /** contracts-spec section 4: the one public static holder in contracts (not a record or enum), relative to base. */
+  static final String STATIC_CATALOG = "contracts.capability.CapabilityCatalog";
 
   public static ArchRule rule7ContractsImmutable(String base) {
     String contracts = base + ".contracts..";
     String internal = base + ".contracts.internal..";
     String ports = base + ".contracts.port..";
+    String catalog = base + "." + STATIC_CATALOG;
 
     ArchRule publicTypes =
         classes()
@@ -319,19 +320,17 @@ public final class ArchitectureRules {
             .and()
             .areNotInterfaces()
             .and()
-            .doNotHaveSimpleName(STATIC_CATALOG)
+            .doNotHaveFullyQualifiedName(catalog)
             .should()
             .beRecords()
             .orShould()
             .beEnums()
             .because("contracts types are final records or enums")
             .allowEmptyShould(true);
-    ArchRule catalog =
+    ArchRule catalogFinal =
         classes()
             .that()
-            .resideInAPackage(contracts)
-            .and()
-            .haveSimpleName(STATIC_CATALOG)
+            .haveFullyQualifiedName(catalog)
             .should()
             .haveModifier(com.tngtech.archunit.core.domain.JavaModifier.FINAL)
             .because("the spec-defined static catalog is the only non-record, non-enum public class and must be final")
@@ -386,6 +385,6 @@ public final class ArchitectureRules {
             .haveNameMatching("set[A-Z].*")
             .because("no setters in contracts")
             .allowEmptyShould(true);
-    return CompositeArchRule.of(publicTypes).and(catalog).and(interfaces).and(instanceFields).and(staticFields).and(noSetters);
+    return CompositeArchRule.of(publicTypes).and(catalogFinal).and(interfaces).and(instanceFields).and(staticFields).and(noSetters);
   }
 }

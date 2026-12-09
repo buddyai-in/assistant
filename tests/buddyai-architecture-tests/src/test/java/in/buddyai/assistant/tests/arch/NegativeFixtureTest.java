@@ -131,6 +131,7 @@ class NegativeFixtureTest {
     assertThat(d).contains("OpenInterface"); // not sealed, not a port
     assertThat(d).contains("LeakyRecord").contains("counter"); // public static non-final
     assertThat(d).contains("CapabilityCatalog").contains("modifier FINAL"); // the one allowed static holder must be final
+    assertThat(d).contains("contracts.model.CapabilityCatalog"); // exemption is by fully qualified name, not simple name
   }
 
   @Test
