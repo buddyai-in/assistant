@@ -1,4 +1,4 @@
-package in.buddyai.assistant.tests.storage;
+package in.buddyai.assistant.core.storage;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -6,53 +6,41 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.Locale;
 import java.util.zip.GZIPInputStream;
 
 /**
- * Finds the sqlite-vec loadable extension for this OS/arch. It never touches the network (XQ-P0-07):
- * the archive must already be in the cache directory, put there by {@code scripts/fetch-sqlite-vec.sh}
- * (or {@code .ps1}), which verifies it against {@code sqlite-vec.sha256}. The checksum is verified
- * again here on every JVM start, and the library is extracted into a private temp dir.
- * Overrides: {@code -Dbuddyai.sqlitevec.path=/path/to/vec0.*} (library) and
- * {@code -Dbuddyai.sqlitevec.cache=<dir>} (archive cache). Production packaging belongs to
- * distribution (ADR-004).
+ * Finds the sqlite-vec loadable extension for this OS/arch. It never touches the network and has no
+ * system-property or environment override: the library comes only from an archive that
+ * {@code scripts/fetch-sqlite-vec.sh} (or {@code .ps1}) placed in the distribution directory, and the
+ * archive is verified against the pinned sha256 file on every call, then extracted into a private
+ * temp dir (ADR-004, ADR-006 section 1). A loadable extension is native code, so no path from
+ * configuration or the process environment may select it.
  */
-final class SqliteVecLocator {
+public final class SqliteVecLocator {
 
-  static final String VERSION = "0.1.9";
-
-  private static Path resolved;
+  public static final String VERSION = "0.1.9";
 
   private SqliteVecLocator() {}
 
-  static synchronized Path locate() throws IOException {
-    String override = System.getProperty("buddyai.sqlitevec.path");
-    if (override != null && !override.isBlank()) {
-      return Paths.get(override);
-    }
-    if (resolved != null) {
-      return resolved;
-    }
+  /**
+   * Locates the library for this platform.
+   *
+   * @param checksums the pinned {@code sqlite-vec.sha256} file
+   * @param archiveDir the distribution (or cache) directory holding the fetched archives
+   */
+  public static Path locate(Path checksums, Path archiveDir) throws IOException {
     String os = osName();
     String key = os + "-" + archName();
     String libName = "vec0." + (os.equals("macos") ? "dylib" : os.equals("windows") ? "dll" : "so");
     String archiveName = "sqlite-vec-" + VERSION + "-loadable-" + key + ".tar.gz";
-    String cacheOverride = System.getProperty("buddyai.sqlitevec.cache");
-    Path cacheDir =
-        cacheOverride != null && !cacheOverride.isBlank()
-            ? Paths.get(cacheOverride)
-            : Paths.get(System.getProperty("user.home"), ".cache", "buddyai-test", "sqlite-vec", VERSION);
-    Path checksums = Paths.get(System.getProperty("basedir", "."), "sqlite-vec.sha256");
-    resolved = resolve(checksums, cacheDir, archiveName, libName);
-    return resolved;
+    return resolve(checksums, archiveDir, archiveName, libName);
   }
 
   /** Verifies {@code cacheDir/archiveName} against {@code checksums} and extracts {@code libName}. */
-  static Path resolve(Path checksums, Path cacheDir, String archiveName, String libName)
+  public static Path resolve(Path checksums, Path cacheDir, String archiveName, String libName)
       throws IOException {
     String expected = pinned(checksums, archiveName);
     Path archivePath = cacheDir.resolve(archiveName);

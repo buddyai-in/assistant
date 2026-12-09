@@ -16,6 +16,11 @@
   <!-- Test-only module: all dependencies are test scope, versions come from buddyai-bom. -->
   <dependencies>
     <dependency>
+      <groupId>in.buddyai</groupId>
+      <artifactId>buddyai-core-storage</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
       <groupId>org.flywaydb</groupId>
       <artifactId>flyway-core</artifactId>
       <scope>test</scope>

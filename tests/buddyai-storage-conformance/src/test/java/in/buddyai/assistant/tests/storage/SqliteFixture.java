@@ -32,7 +32,7 @@ final class SqliteFixture implements StorageFixture {
   SqliteFixture(String migrationRoot) throws IOException {
     this.migrationRoot = migrationRoot;
     this.dir = Files.createTempDirectory("buddyai-conformance-");
-    Path vecLibrary = SqliteVecLocator.locate();
+    Path vecLibrary = VecLibrary.locate();
 
     SQLiteConfig config = new SQLiteConfig();
     config.setJournalMode(SQLiteConfig.JournalMode.WAL);
