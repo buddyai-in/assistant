@@ -12,6 +12,10 @@ import java.util.Set;
 
 /** Checks shared by all events (contracts-spec section 8). */
 final class EventChecks {
+  /** The connector's PluginManifest.id. */
+  static final java.util.regex.Pattern CONNECTOR_ID =
+      java.util.regex.Pattern.compile("^[a-z0-9][a-z0-9.-]{0,63}$");
+
   private EventChecks() {}
 
   static void base(Ulid eventId, Instant occurredAt, Provenance provenance) {

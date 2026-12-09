@@ -1,7 +1,8 @@
 package in.buddyai.assistant.contracts.event;
 
 import static in.buddyai.assistant.contracts.internal.Checks.copyList;
-import static in.buddyai.assistant.contracts.internal.Checks.nn;
+import static in.buddyai.assistant.contracts.internal.Checks.maxLen;
+import static in.buddyai.assistant.contracts.internal.Checks.maxLenOrNull;
 import static in.buddyai.assistant.contracts.internal.Checks.nonBlank;
 import static in.buddyai.assistant.contracts.internal.Checks.require;
 
@@ -28,10 +29,15 @@ public record FrigateDetection(
     EventChecks.base(eventId, occurredAt, provenance);
     EventChecks.trust(provenance, TrustLevel.VERIFIED_SYSTEM);
     EventChecks.privacyAtLeastLocalOnly(provenance);
-    nn(frigateEventId, "frigateEventId");
-    nonBlank("camera", camera, Integer.MAX_VALUE);
-    nonBlank("label", label, Integer.MAX_VALUE);
+    nonBlank("frigateEventId", frigateEventId, 128);
+    nonBlank("camera", camera, 64);
+    nonBlank("label", label, 64);
     require(Double.isFinite(score) && score >= 0.0 && score <= 1.0, "score must be finite and in [0,1]");
     zones = copyList("zones", zones);
+    require(zones.size() <= 32, "zones must have at most 32 entries");
+    for (String z : zones) {
+      maxLen("zones[]", z, 64);
+    }
+    maxLenOrNull("snapshotRef", snapshotRef, 512);
   }
 }

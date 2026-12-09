@@ -123,14 +123,18 @@ public record ApprovalBinding(
       factors.add(ApproverFactor.valueOf(f.asString()));
     }
     require(n.get("nonce").isString() && n.get("expiresAt").isString(), "binding has wrong member types");
-    return new ApprovalBinding(
-        ToolName.parse(n.get("toolName").asString()),
-        CanonicalJson.of(n.get("canonicalArgs")),
-        Sha256Digest.parse(n.get("pluginHash").asString()),
-        Ulid.parse(n.get("approvalId").asString()),
-        n.get("nonce").asString(),
-        Instant.parse(n.get("expiresAt").asString()),
-        new ApproverPolicy(p.get("policyId").asString(), factors, p.get("stepUpRequired").asBoolean()));
+    ApprovalBinding result =
+        new ApprovalBinding(
+            ToolName.parse(n.get("toolName").asString()),
+            CanonicalJson.of(n.get("canonicalArgs")),
+            Sha256Digest.parse(n.get("pluginHash").asString()),
+            Ulid.parse(n.get("approvalId").asString()),
+            n.get("nonce").asString(),
+            Instant.parse(n.get("expiresAt").asString()),
+            new ApproverPolicy(p.get("policyId").asString(), factors, p.get("stepUpRequired").asBoolean()));
+    // Byte identity: a verifier must hash exactly what the approver signed, no normalisation.
+    require(result.canonicalJson().value().equals(json.value()), "binding is not in exact canonical form");
+    return result;
   }
 
   static void requireSupportedVersion(JsonNode v) {

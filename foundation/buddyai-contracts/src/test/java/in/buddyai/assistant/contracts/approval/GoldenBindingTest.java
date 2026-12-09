@@ -151,6 +151,23 @@ class GoldenBindingTest {
   }
 
   @Test
+  void fromCanonicalJsonRequiresByteIdenticalRoundTrip() {
+    String canonical = v4("Lunch on Friday?", NONCE_V4).canonicalJson().value();
+    // fractional-second expiresAt (".0" parses to the same instant but re-encodes differently)
+    for (String frac : new String[] {"10:20:00.0Z", "10:20:00.5Z"}) {
+      CanonicalJson t = CanonicalJson.of(canonical.replace("10:20:00Z", frac));
+      assertThatThrownBy(() -> ApprovalBinding.fromCanonicalJson(t)).as(frac).isInstanceOf(IllegalArgumentException.class);
+    }
+    // unsorted acceptedFactors
+    CanonicalJson unsorted =
+        CanonicalJson.of(
+            canonical.replace(
+                "[\"NATIVE_DEVICE_KEY\",\"WEBAUTHN_PASSKEY\"]", "[\"WEBAUTHN_PASSKEY\",\"NATIVE_DEVICE_KEY\"]"));
+    assertThat(unsorted.value()).isNotEqualTo(canonical);
+    assertThatThrownBy(() -> ApprovalBinding.fromCanonicalJson(unsorted)).isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
   void capabilityForV7IsStandingOnlyNotNoStanding() {
     assertThat(CapabilityId.CALL_SCREEN.value()).isEqualTo("call.screen");
   }

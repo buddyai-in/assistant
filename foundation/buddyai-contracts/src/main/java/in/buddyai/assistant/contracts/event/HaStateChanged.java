@@ -1,5 +1,7 @@
 package in.buddyai.assistant.contracts.event;
 
+import static in.buddyai.assistant.contracts.internal.Checks.maxLen;
+import static in.buddyai.assistant.contracts.internal.Checks.maxLenOrNull;
 import static in.buddyai.assistant.contracts.internal.Checks.nn;
 import static in.buddyai.assistant.contracts.internal.Checks.pattern;
 import static in.buddyai.assistant.contracts.internal.Checks.require;
@@ -27,7 +29,8 @@ public record HaStateChanged(
     EventChecks.base(eventId, occurredAt, provenance);
     EventChecks.trust(provenance, TrustLevel.VERIFIED_SYSTEM);
     pattern("entityId", entityId, ENTITY);
-    nn(newState, "newState");
+    maxLen("newState", newState, 255);
+    maxLenOrNull("oldState", oldState, 255);
     nn(attributes, "attributes");
     require(attributes.isObject(), "attributes must be a JSON object");
   }
