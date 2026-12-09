@@ -22,8 +22,10 @@ import tools.jackson.databind.node.ObjectNode;
  * DSLContext} it is given, so the caller decides the transaction (the forget unit also appends
  * {@code subject.forgotten}). Keys are never logged or returned in a {@code toString}.
  *
- * <p>Destroy deletes the rows. On SQLite the page may keep the old bytes until it is reused or the
- * file is vacuumed; the storage layer is responsible for {@code secure_delete} (ADR-008).
+ * <p>Destroy deletes the rows. On SQLite every connection runs with {@code secure_delete = ON}
+ * (DataSourceFactory), so the freed page content is zeroed; the WAL keeps the old page until the
+ * next checkpoint. On PostgreSQL the dead tuple remains until VACUUM. Backups keep the row for the
+ * ADR-008 retention window.
  */
 public final class SubjectKeyStore {
 
@@ -88,7 +90,12 @@ public final class SubjectKeyStore {
               .execute();
       if (updated == 1) {
         Ulid id = Ulid.parse(keyId);
-        return new DataKey(id, unwrap(id));
+        byte[] dek = unwrap(id);
+        try {
+          return new DataKey(id, dek);
+        } finally {
+          Arrays.fill(dek, (byte) 0);
+        }
       }
     }
     throw new IllegalStateException("could not reserve a data key for the subject");
