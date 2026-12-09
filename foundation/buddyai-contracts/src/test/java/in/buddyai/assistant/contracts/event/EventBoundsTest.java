@@ -89,6 +89,16 @@ class EventBoundsTest {
   }
 
   @Test
+  void frigateZonesAndSnapshotRefMustNotBeBlank() {
+    for (String blank : new String[] {"", " ", "\t"}) {
+      assertThatThrownBy(() -> frigate("f", "c", "l", List.of("ok", blank), null)).as("zone '" + blank + "'")
+          .isInstanceOf(IllegalArgumentException.class);
+      assertThatThrownBy(() -> frigate("f", "c", "l", List.of("z"), blank)).as("snapshotRef '" + blank + "'")
+          .isInstanceOf(IllegalArgumentException.class);
+    }
+  }
+
+  @Test
   void haStateBounds() {
     bound(() -> ha(null, s(255)), () -> ha(null, s(256)), "newState");
     bound(() -> ha(s(255), "on"), () -> ha(s(256), "on"), "oldState");
