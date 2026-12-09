@@ -1,0 +1,1 @@
+{"jsonrpc":"2.0","method":"receive","params":{"account":"+15550100000","envelope":{"source":"+15550100001","sourceUuid":"11111111-2222-4333-8444-555555555555","sourceDevice":1,"timestamp":1765274401000,"typingMessage":{"action":"STARTED","timestamp":1765274401000}}}}
