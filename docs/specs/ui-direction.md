@@ -28,11 +28,19 @@ A dark command-centre style: navy ground, thin glowing panels, a central animate
 | Text / muted | `#e6f1f8` / `#8fa7b8` | Body / secondary (both pass 4.5:1 on panels) |
 | Fonts | Orbitron (titles, labels), Inter (body), JetBrains Mono (status, data) | |
 
-## The core ring
+## The AI core
 
-Yashika's live state, the same on every device: **standby, listening, thinking, speaking,
-waiting for approval** (amber pulse). It is the one decorative element; motion must respect
-the OS "reduce motion" setting.
+Yashika's core is a holographic wireframe globe: latitude and longitude lines, one amber and one
+cyan orbit, star points, and a ring platform with a light beam underneath, labelled
+"YASHIKA · AI CORE · version". Beside it, a **system diagnostics** list (AI model, providers,
+voice, connected apps, memory, audit chain, uptime) and under it a **voice core panel**: Yashika
+emblem (hexagon with a Y), live voice wave, and the states **listening, thinking, planning,
+acting**. Waiting for approval shows as an amber "Needs you" item, not a core state.
+
+It is drawn in code (SVG and CSS), not from images, as two components: `Globe` (one `size`
+prop, scales from 116 px on the watch to 300 px on the tablet) and `VoiceCore` (`state` prop).
+The look was inspired by the Jarvis AI Assistant's core artwork; none of that product's images,
+name or emblem are used. Motion must respect the OS "reduce motion" setting.
 
 ## Rules that override the original design
 
@@ -86,4 +94,3 @@ Layout and art are our own; no assets from that product are used.
 
 Setup wizard, household members, Plugins / MCP servers / Devices sub-tabs, empty/error/offline
 states, light mode, Hindi and other languages. The phone, watch and tablet screens still use the
-first design and should be updated to the new feature set.
