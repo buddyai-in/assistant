@@ -18,8 +18,8 @@ class GeneratedJooqTest {
   @Test
   void generatedTableMatchesTheSqliteMigration() throws Exception {
     String ddl;
-    try (var in = getClass().getResourceAsStream("/db/migration/audit/sqlite/V1__placeholder.sql")) {
-      assertThat(in).as("placeholder migration on the classpath").isNotNull();
+    try (var in = getClass().getResourceAsStream("/db/migration/audit/sqlite/V1__audit_schema.sql")) {
+      assertThat(in).as("audit migration on the classpath").isNotNull();
       ddl = new String(in.readAllBytes(), StandardCharsets.UTF_8);
     }
     try (Connection c = DriverManager.getConnection("jdbc:sqlite::memory:")) {
@@ -30,6 +30,10 @@ class GeneratedJooqTest {
       assertThat(Tables.AUDIT_EVENTS.getName()).isEqualToIgnoringCase("audit_events");
       assertThat(dsl.selectCount().from(Tables.AUDIT_EVENTS).fetchOne(0, int.class)).isZero();
       assertThat(Tables.AUDIT_EVENTS.EVENT_ID.getName()).isEqualToIgnoringCase("event_id");
+      assertThat(Tables.AUDIT_EVENTS.SEQ.getType()).isEqualTo(Long.class);
+      assertThat(Tables.AUDIT_CHAIN_HEAD).isNotNull();
+      assertThat(Tables.AUDIT_ANCHORS).isNotNull();
+      assertThat(Tables.SUBJECT_KEYS).isNotNull();
     }
   }
 }
