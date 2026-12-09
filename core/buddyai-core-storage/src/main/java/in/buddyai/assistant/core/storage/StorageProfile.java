@@ -12,20 +12,20 @@ public sealed interface StorageProfile permits StorageProfile.Sqlite, StoragePro
   int DEFAULT_READ_POOL_SIZE = 4;
 
   /** SQLite file at {@code ~/.buddyai/data/buddyai.db}, sqlite-vec loaded from {@code vecLibrary}. */
-  static Sqlite defaultSqlite(Path userHome, Path vecLibrary) {
+  static Sqlite defaultSqlite(Path userHome, VerifiedVecLibrary vecLibrary) {
     return sqlite(userHome.resolve(".buddyai").resolve("data").resolve("buddyai.db"), vecLibrary);
   }
 
-  static Sqlite sqlite(Path databaseFile, Path vecLibrary) {
+  static Sqlite sqlite(Path databaseFile, VerifiedVecLibrary vecLibrary) {
     return new Sqlite(databaseFile, vecLibrary, DEFAULT_READ_POOL_SIZE);
   }
 
   /**
-   * @param vecLibrary the sqlite-vec library from the distribution (see {@link SqliteVecLocator});
+   * @param vecLibrary the sqlite-vec library from the distribution (only {@link SqliteVecLocator} can produce one);
    *     never taken from configuration or the environment
    * @param readPoolSize number of read-only connections
    */
-  record Sqlite(Path databaseFile, Path vecLibrary, int readPoolSize) implements StorageProfile {
+  record Sqlite(Path databaseFile, VerifiedVecLibrary vecLibrary, int readPoolSize) implements StorageProfile {
     public Sqlite {
       Objects.requireNonNull(databaseFile, "databaseFile");
       Objects.requireNonNull(vecLibrary, "vecLibrary");

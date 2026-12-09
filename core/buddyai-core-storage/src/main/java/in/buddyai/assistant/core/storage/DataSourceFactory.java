@@ -65,9 +65,9 @@ public final class DataSourceFactory {
 
   /** SQLite connections with the pragmas of ADR-006 section 2 and sqlite-vec loaded. */
   private static final class SqliteSource extends SQLiteDataSource {
-    private final Path vecLibrary;
+    private final VerifiedVecLibrary vecLibrary;
 
-    SqliteSource(String url, Path vecLibrary, boolean readOnly) {
+    SqliteSource(String url, VerifiedVecLibrary vecLibrary, boolean readOnly) {
       super(config(readOnly));
       this.vecLibrary = vecLibrary;
       setUrl(url);
@@ -96,7 +96,7 @@ public final class DataSourceFactory {
           st.execute("PRAGMA secure_delete = ON");
         }
         try (var ps = c.prepareStatement("SELECT load_extension(?)")) {
-          ps.setString(1, vecLibrary.toAbsolutePath().toString());
+          ps.setString(1, vecLibrary.path().toAbsolutePath().toString());
           ps.execute();
         }
         // SQL (including injected SQL) must not load anything else.
@@ -130,6 +130,7 @@ public final class DataSourceFactory {
     hc.setPassword(p.password());
     hc.setPoolName(readOnly ? "buddyai-pg-read" : "buddyai-pg-write");
     hc.setMaximumPoolSize(p.poolSize());
+    hc.setMinimumIdle(1); // Pi-friendly: do not hold a whole pool of server connections open
     hc.setReadOnly(readOnly);
     if (readOnly) {
       // Without this pgjdbc only enforces read-only inside explicit transactions, not in autocommit.

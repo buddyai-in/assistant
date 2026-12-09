@@ -31,7 +31,7 @@ public final class SqliteVecLocator {
    * @param checksums the pinned {@code sqlite-vec.sha256} file
    * @param archiveDir the distribution (or cache) directory holding the fetched archives
    */
-  public static Path locate(Path checksums, Path archiveDir) throws IOException {
+  public static VerifiedVecLibrary locate(Path checksums, Path archiveDir) throws IOException {
     String os = osName();
     String key = os + "-" + archName();
     String libName = "vec0." + (os.equals("macos") ? "dylib" : os.equals("windows") ? "dll" : "so");
@@ -40,7 +40,7 @@ public final class SqliteVecLocator {
   }
 
   /** Verifies {@code cacheDir/archiveName} against {@code checksums} and extracts {@code libName}. */
-  public static Path resolve(Path checksums, Path cacheDir, String archiveName, String libName)
+  public static VerifiedVecLibrary resolve(Path checksums, Path cacheDir, String archiveName, String libName)
       throws IOException {
     String expected = pinned(checksums, archiveName);
     Path archivePath = cacheDir.resolve(archiveName);
@@ -72,7 +72,7 @@ public final class SqliteVecLocator {
     Files.write(lib, extract(archive, libName));
     libDir.toFile().deleteOnExit(); // hooks run in reverse order: file first, then its dir
     lib.toFile().deleteOnExit();
-    return lib;
+    return new VerifiedVecLibrary(lib);
   }
 
   private static String pinned(Path checksums, String archiveName) throws IOException {

@@ -1,23 +1,21 @@
 package in.buddyai.assistant.tests.storage;
 
 import in.buddyai.assistant.core.storage.SqliteVecLocator;
+import in.buddyai.assistant.core.storage.VerifiedVecLibrary;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 
 /**
  * Test-side lookup of the sqlite-vec library: pre-fetched archive in the test cache (never a download).
- * Production gets the path from the distribution; the property overrides below exist only in tests.
+ * Production gets the path from the distribution; the cache location override below exists only in tests;
+ * there is no override for the library path itself.
  */
 final class VecLibrary {
 
   private VecLibrary() {}
 
-  static Path locate() throws IOException {
-    String override = System.getProperty("buddyai.sqlitevec.path");
-    if (override != null && !override.isBlank()) {
-      return Paths.get(override);
-    }
+  static VerifiedVecLibrary locate() throws IOException {
     String cacheOverride = System.getProperty("buddyai.sqlitevec.cache");
     Path cacheDir =
         cacheOverride != null && !cacheOverride.isBlank()

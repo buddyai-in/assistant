@@ -58,7 +58,7 @@ class SqliteVecLocatorTest {
     Path sums = checksums(sha256(good));
     Path cache = Files.createDirectories(tmp.resolve("cache"));
     Files.write(cache.resolve(ARCHIVE), good);
-    Path lib = SqliteVecLocator.resolve(sums, cache, ARCHIVE, "vec0.so");
+    Path lib = SqliteVecLocator.resolve(sums, cache, ARCHIVE, "vec0.so").path();
     assertThat(Files.readString(lib)).isEqualTo("genuine");
   }
 

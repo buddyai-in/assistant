@@ -11,9 +11,9 @@ class StorageProfileTest {
 
   @Test
   void defaultSqliteLivesUnderBuddyaiDataDirectory() {
-    StorageProfile.Sqlite p = StorageProfile.defaultSqlite(Path.of("/home/u"), Path.of("/dist/vec0.so"));
+    StorageProfile.Sqlite p = StorageProfile.defaultSqlite(Path.of("/home/u"), vec("/dist/vec0.so"));
     assertThat(p.databaseFile()).isEqualTo(Path.of("/home/u/.buddyai/data/buddyai.db"));
-    assertThat(p.vecLibrary()).isEqualTo(Path.of("/dist/vec0.so"));
+    assertThat(p.vecLibrary().path()).isEqualTo(Path.of("/dist/vec0.so"));
     assertThat(p.readPoolSize()).isBetween(1, 8);
   }
 
@@ -26,7 +26,7 @@ class StorageProfileTest {
 
   @Test
   void invalidPoolSizesAreRejected() {
-    assertThatThrownBy(() -> new StorageProfile.Sqlite(Path.of("a.db"), Path.of("v"), 0))
+    assertThatThrownBy(() -> new StorageProfile.Sqlite(Path.of("a.db"), vec("v"), 0))
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> new StorageProfile.PostgreSql("jdbc:postgresql://h/db", "u", "p", 0))
         .isInstanceOf(IllegalArgumentException.class);
@@ -36,5 +36,22 @@ class StorageProfileTest {
   void sqliteProfileRequiresVecLibrary() {
     assertThatThrownBy(() -> new StorageProfile.Sqlite(Path.of("a.db"), null, 2))
         .isInstanceOf(NullPointerException.class);
+  }
+
+  @Test
+  void verifiedVecLibraryCannotBeBuiltOutsideTheLocator() {
+    assertThat(VerifiedVecLibrary.class.getConstructors()).isEmpty();
+    assertThat(java.lang.reflect.Modifier.isFinal(VerifiedVecLibrary.class.getModifiers())).isTrue();
+  }
+
+  @Test
+  void locatorReturnsVerifiedLibrary() throws Exception {
+    // resolve() is the only public producer; its return type is the verified type, not Path
+    assertThat(SqliteVecLocator.class.getMethod("locate", Path.class, Path.class).getReturnType())
+        .isEqualTo(VerifiedVecLibrary.class);
+  }
+
+  private static VerifiedVecLibrary vec(String path) {
+    return new VerifiedVecLibrary(Path.of(path)); // package-private: same package as the locator
   }
 }

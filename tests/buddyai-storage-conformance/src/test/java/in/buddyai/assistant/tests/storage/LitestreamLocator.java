@@ -14,7 +14,7 @@ import java.util.zip.GZIPInputStream;
 
 /**
  * Finds the pinned Litestream binary for this OS/arch (CP-P1-04, ADR-008 section 3). Same pattern as
- * {@link SqliteVecLocator}: never touches the network; the archive must be in the cache, put there by
+ * {@code SqliteVecLocator} (core-storage): never touches the network; the archive must be in the cache, put there by
  * {@code scripts/fetch-litestream.sh}, and is verified against {@code litestream.sha256} on every call
  * (fails closed). Linux and macOS only: Litestream has no official Windows build we use.
  * Overrides: {@code -Dbuddyai.litestream.cache=<dir>}.
