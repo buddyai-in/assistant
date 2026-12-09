@@ -33,6 +33,6 @@ CREATE VIRTUAL TABLE memory_chunks_fts USING fts5(
 -- Vector companion (CP-P1-10 fills it). 384 dimensions: multilingual-e5-small (ADR-006 section 5).
 CREATE VIRTUAL TABLE memory_chunk_vectors USING vec0(
   chunk_id text primary key,
-  embedding float[384]
+  embedding float[384] distance_metric=cosine
 );
 /* [jooq ignore stop] */

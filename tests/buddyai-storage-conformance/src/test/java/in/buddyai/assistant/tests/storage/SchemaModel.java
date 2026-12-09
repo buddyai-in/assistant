@@ -211,7 +211,7 @@ final class SchemaModel {
   }
 
   private static final Pattern VEC_COLUMN =
-      Pattern.compile("(\\w+)\\s+(float\\[(\\d+)\\]|text|integer)(\\s+primary\\s+key)?", Pattern.CASE_INSENSITIVE);
+      Pattern.compile("(\\w+)\\s+(float\\[(\\d+)\\]|text|integer)(\\s+primary\\s+key)?(\\s+distance_metric\\s*=\\s*\\w+)?", Pattern.CASE_INSENSITIVE);
 
   /** vec0 declares columns in its CREATE VIRTUAL TABLE arguments, e.g. {@code embedding float[3]}. */
   private static void parseVec0Columns(String sql, Map<String, Column> into) {
