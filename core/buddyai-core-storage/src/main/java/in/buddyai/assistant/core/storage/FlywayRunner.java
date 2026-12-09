@@ -13,7 +13,9 @@ import org.flywaydb.core.Flyway;
  * validation stays on, so an edited, already-applied migration (checksum mismatch) throws a
  * {@link org.flywaydb.core.api.FlywayException} and startup fails. Both modules share one
  * database, so every module after the first finds a non-empty schema without its own history
- * table; {@code baselineOnMigrate} at version 0 lets it start cleanly.
+ * table; {@code baselineOnMigrate} at version 0 lets it start cleanly. Baseline 0 is below every
+ * real {@code V1}, so no module migration is ever skipped. Clean is disabled and out-of-order is
+ * off, explicitly, so a library default change cannot enable either.
  */
 public final class FlywayRunner {
 
@@ -81,6 +83,8 @@ public final class FlywayRunner {
               .baselineOnMigrate(true)
               .baselineVersion("0")
               .validateOnMigrate(true)
+              .outOfOrder(false)
+              .cleanDisabled(true)
               .load()
               .migrate()
               .migrationsExecuted;

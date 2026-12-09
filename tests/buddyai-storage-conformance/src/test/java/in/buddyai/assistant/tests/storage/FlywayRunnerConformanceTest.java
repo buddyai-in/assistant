@@ -50,6 +50,23 @@ abstract class FlywayRunnerConformanceTest {
     assertThat(count("fx_memory")).isZero();
     assertThat(count("flyway_history_audit WHERE type = 'SQL'")).isEqualTo(1);
     assertThat(count("flyway_history_memory WHERE type = 'SQL'")).isEqualTo(1);
+    // Audit runs first on the empty schema: no baseline. Memory finds audit's tables: baseline
+    // at version 0 only, so its V1 still runs (checked above).
+    assertThat(count("flyway_history_audit WHERE type = 'BASELINE'")).isZero();
+    assertThat(count("flyway_history_memory WHERE type = 'BASELINE' AND version = '0'"))
+        .isEqualTo(1);
+  }
+
+  @Test
+  void nonEmptyDatabaseWithoutHistoryStillAppliesEveryV1() throws Exception {
+    try (Connection c = dataSource().getConnection();
+        Statement st = c.createStatement()) {
+      st.execute("CREATE TABLE fx_preexisting (id VARCHAR(26) NOT NULL PRIMARY KEY)");
+    }
+
+    assertThat(runner(FIXTURE_ROOT).migrate()).isEqualTo(2);
+    assertThat(count("fx_audit")).isZero();
+    assertThat(count("fx_memory")).isZero();
   }
 
   @Test
