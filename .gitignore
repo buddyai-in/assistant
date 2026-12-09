@@ -1,11 +1,5 @@
 target/
-*.class
-*.log
-.idea/
 *.iml
+.idea/
 .vscode/
 .DS_Store
-.env
-*.db
-*.db-wal
-*.db-shm

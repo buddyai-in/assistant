@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>in.buddyai</groupId>
+    <artifactId>buddyai-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>buddyai-core</artifactId>
+  <packaging>pom</packaging>
+  <name>BuddyAI Core</name>
+
+  <modules>
+    <module>buddyai-core-audit</module>
+    <module>buddyai-core-memory</module>
+    <module>buddyai-core-security</module>
+    <module>buddyai-core-llm</module>
+    <module>buddyai-core-mcp-host</module>
+    <module>buddyai-core-capability-router</module>
+    <module>buddyai-core-orchestrator</module>
+    <module>buddyai-core-skillbuilder</module>
+    <module>buddyai-core-app</module>
+  </modules>
+</project>
