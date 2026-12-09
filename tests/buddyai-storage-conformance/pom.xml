@@ -45,6 +45,12 @@
         </exclusion>
       </exclusions>
     </dependency>
+    <!-- The '*' exclusion above strips contracts too; ChunkConformanceTest uses TrustLevel and PrivacyClass. -->
+    <dependency>
+      <groupId>in.buddyai</groupId>
+      <artifactId>buddyai-contracts</artifactId>
+      <scope>test</scope>
+    </dependency>
     <dependency>
       <groupId>org.flywaydb</groupId>
       <artifactId>flyway-core</artifactId>

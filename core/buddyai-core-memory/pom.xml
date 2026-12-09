@@ -15,6 +15,10 @@
   <dependencies>
     <dependency>
       <groupId>in.buddyai</groupId>
+      <artifactId>buddyai-contracts</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>in.buddyai</groupId>
       <artifactId>buddyai-core-storage</artifactId>
     </dependency>
     <dependency>
