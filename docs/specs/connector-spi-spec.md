@@ -109,7 +109,7 @@ Resource path in the jar: `in/buddyai/assistant/connector/spi/buddyai-manifest.s
 }
 ```
 
-`approve.strong` is intentionally absent from `capabilityId`: it is a `SYSTEM` capability, provided via `ApprovalChannelPort`, never by a manifest.
+`approve.strong` is intentionally absent from `capabilityId`: it is a `SYSTEM` capability, provided via `ApprovalChannelPort`, never by a manifest (owner decision 2026-12-09).
 
 **Checks beyond the schema** (done by `PluginManifest` constructor and the MCP host at load; failure = connector not mounted, audited):
 1. `capabilities[].tool` unique within the manifest; `healthCheck.tool` (if any) equals one of the declared `capabilities[].tool` values (a TIER_0 read tool is recommended).

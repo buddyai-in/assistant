@@ -119,7 +119,7 @@ Orchestrator ports (`NotificationPort`, `ApprovalChannelPort`, `EventIngressPort
 | `io.modelcontextprotocol.sdk:*` allowed | core-mcp-host, connector-sdk-java, connectors/*, edge/*, plugin-kit template runtime |
 | GPL/AGPL artifacts banned on the classpath (signal-cli, Piper fork run as processes) | all modules |
 | `commons-logging`, `log4j:log4j` (1.x) banned | all |
-| JUnit/AssertJ/ArchUnit/Testcontainers only in `test` scope | all except tests/*, connector-tck, plugin-contract-tests |
+| JUnit 6 (Jupiter)/AssertJ/ArchUnit/Testcontainers only in `test` scope | all except tests/*, connector-tck, plugin-contract-tests |
 | No `<version>` on dependencies in module POMs; versions come from `buddyai-bom` | all |
 
 ### 5. Code-level rules (ArchUnit, in `tests/buddyai-architecture-tests`)
@@ -162,7 +162,7 @@ Orchestrator ports (`NotificationPort`, `ApprovalChannelPort`, `EventIngressPort
 5. `buddyai-plugin-api` depends on nothing internal (not even common) so generated plugins have the smallest possible surface.
 6. Spikes in P0 live under `spikes/<task-id>/`, outside the reactor, and are deleted or promoted by the owning TL afterwards.
 7. Build baseline: Maven 3.9.9+, maven-compiler `release 25`, UTF-8 sources, reproducible-build `project.build.outputTimestamp` set in the parent.
-8. Secret-broker → audit integration deferred (broker keeps its own append-only log in P2); see open question in P0-kickoff.
+8. **Decided 2026-12-09 (owner):** the secret broker sends audit events (metadata only, never secret values) to core-audit; see ADR-002 "Decisions". Implementation in P2.
 9. JSON: Jackson 3 (`tools.jackson`) for databind; `buddyai-contracts` depends only on `jackson-annotations`. Nullability: JSpecify annotations.
 10. MCP: `io.modelcontextprotocol.sdk:mcp-bom` imported in `buddyai-bom`, pinned to the latest stable release at P0 start (dev-foundation records the exact version in the BOM).
 11. Spring Boot 4.0.x BOM is imported only in the core-app and surfaces group POMs, not in `buddyai-bom`'s global management, so plain modules cannot pick up Boot-managed versions by accident.

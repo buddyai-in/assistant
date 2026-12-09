@@ -29,7 +29,7 @@ Each `capabilities[]` entry binds one capability ID to one MCP tool with input/o
 | `messaging.assisted_send` | TIER_2 | LOCAL_ONLY | degrades to notify-with-copy |
 | `call.place` | TIER_2 | LOCAL_ONLY | |
 | `call.agent` | TIER_2 | LOCAL_ONLY | `REQUIRES_BRIEF` |
-| `call.screen` | TIER_2 | LOCAL_ONLY | `STANDING_ONLY` |
+| `call.screen` | TIER_2 | LOCAL_ONLY | `STANDING_ONLY`; untrusted trigger allowed only under an owner-enabled standing approval, default off (ADR-002 decision 5) |
 | `home.light` | TIER_1_REVERSIBLE | CLOUD_OK | |
 | `home.climate` | TIER_1_REVERSIBLE | CLOUD_OK | |
 | `home.lock` | TIER_2 | LOCAL_ONLY | `STEP_UP`, `NO_STANDING` |
@@ -41,7 +41,7 @@ Each `capabilities[]` entry binds one capability ID to one MCP tool with input/o
 | `device.exec` | TIER_2 | LOCAL_ONLY | |
 | `presence.detect` | TIER_0_READ | LOCAL_ONLY | |
 | `notify.push` | TIER_0_READ | CLOUD_OK | privacy taken from each notification |
-| `approve.strong` | n/a | n/a | `SYSTEM` — provided by approval channels, never planner-invocable |
+| `approve.strong` | n/a | n/a | `SYSTEM` — provided by approval channels, never planner-invocable (decided 2026-12-09) |
 
 (TIER_2 = `TIER_2_EXTERNAL_OR_PHYSICAL`.) Adding a capability requires an ADR. Unknown capability IDs in a manifest fail validation.
 
@@ -86,7 +86,7 @@ The MCP host recomputes the hash from the live `tools/list` response at mount ti
 - The planner and policy reason over a fixed catalog of 19 IDs; new device classes need an ADR.
 - Rejecting under-floor manifests makes third-party connectors fail loudly.
 - Re-approval on every connector upgrade (pluginHash changes) is deliberate friction.
-- `approve.strong` is listed for completeness but handled by `ApprovalChannelPort`, not by MCP tools.
+- `approve.strong` is listed for completeness but handled by `ApprovalChannelPort`, not by MCP tools. **Decided 2026-12-09 (owner):** it stays a system capability the planner can never call.
 
 ## Alternatives considered
 

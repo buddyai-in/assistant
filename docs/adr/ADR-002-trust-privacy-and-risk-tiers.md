@@ -62,7 +62,7 @@ The LLM only proposes; the policy engine decides. To decide, policy needs three 
 - Every contracts type that carries content carries `Provenance` or `Taint`; this is enforced in compact constructors (non-null).
 - An inbound email can at most cause a draft (`messaging.draft`, TIER_1) or a notification unless the owner is actively present.
 - Cloud LLM usefulness drops for `LOCAL_ONLY` capabilities; local model support is required for messaging features.
-- `call.screen` conflicts with T1 (its trigger is always an untrusted inbound call); see open question below.
+- `call.screen` conflicts with T1 (its trigger is always an untrusted inbound call); resolved by decision 5 below (owner-enabled standing approval, default off).
 
 ## Alternatives considered
 
@@ -78,6 +78,8 @@ The LLM only proposes; the policy engine decides. To decide, policy needs three 
 3. Privacy is a floor in the catalog, same as tiers.
 4. `UserMessage` always carries `TRUSTED_USER`; messages from household members other than the owner are not modelled yet (no multi-user requirement in the design).
 
-## Open question
+## Decisions (owner, 2026-12-09)
 
-- `call.screen` runs under a standing approval and is always triggered by an `UNTRUSTED_EXTERNAL` `CallEvent`, so T1 would block it whenever the owner is away. Proposed resolution for owner decision: a catalog flag `untrustedTriggerAllowedUnderStanding`, set only for `call.screen`, letting a valid standing approval satisfy T1. Until decided, the flag exists but is `false` (fail closed).
+5. **Decided 2026-12-09 (owner) — `call.screen` vs T1.** `call.screen` always has an `UNTRUSTED_EXTERNAL` trigger (inbound `CallEvent`), so T1 would block it whenever the owner is away. Resolution: inbound screening is allowed **only** under a valid standing approval for `call.screen` that the owner has explicitly enabled; **default off**. Mechanism (P6; contracts change via ADR amendment, `CapabilityFlag` is not extended in P0): a catalog marker set only for `call.screen`; when the owner has enabled it, a valid, unrevoked, unexpired standing approval (ADR-003) satisfies T1 for that capability only. No standing approval enabled ⇒ T1 applies unchanged (fail closed). All other T1 cases are unaffected. Implementation in P6 (dev-voice with dev-policy).
+6. **Decided 2026-12-09 (owner) — secret-broker audit.** The secret broker sends audit events to core-audit (token issued, scope, requester, TTL, denial, rotation) and **never** secret values or token material. Audit events carry metadata only; the broker does not keep a separate authoritative log. Implementation in P2 (dev-secrets with dev-audit); the transport must not give the broker a compile-time dependency on `core/*` beyond what ADR-001 allows (secret-broker may depend only on common, contracts, secret-client).
+7. **Decided 2026-12-09 (owner) — `approve.strong`.** Remains a `SYSTEM` capability (ADR-005): provided only by `ApprovalChannelPort`, never planner-invocable, never declarable in a manifest.

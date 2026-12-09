@@ -223,7 +223,8 @@ public record ApproverPolicy(String policyId, List<ApproverFactor> acceptedFacto
 
 public record ApprovalBinding(ToolName toolName, CanonicalJson canonicalArgs, Sha256Digest pluginHash,
                               Ulid approvalId, String nonce, Instant expiresAt, ApproverPolicy approverPolicy) {
-  public CanonicalJson canonicalJson();   // exact 7-member object of ADR-003
+  public static final int BINDING_VERSION = 1;   // emitted as "v":1; verifiers accept only known versions
+  public CanonicalJson canonicalJson();   // exact 8-member object of ADR-003 (includes "v":1)
   public Sha256Digest hash();             // Sha256.ofCanonical(canonicalJson())
 }
 
@@ -240,7 +241,7 @@ public record StandingApproval(Ulid standingApprovalId, ToolName toolName, Capab
                                CanonicalJson argsConstraint, Sha256Digest pluginHash,
                                Instant validFrom, Instant expiresAt, @Nullable Integer maxUses,
                                ApproverPolicy approverPolicy, Sha256Digest bindingHash, ApprovalGrant grant) {
-  public CanonicalJson bindingCanonicalJson();  // 8-member object of ADR-003
+  public CanonicalJson bindingCanonicalJson();  // 9-member object of ADR-003 (includes "v":1)
 }
 ```
 
@@ -251,10 +252,10 @@ public record StandingApproval(Ulid standingApprovalId, ToolName toolName, Capab
 | `ApprovalBinding.canonicalArgs` | JSON object |
 | `ApprovalBinding.nonce` | `^[A-Za-z0-9_-]{43}$` and base64url-decodes to exactly 32 bytes |
 | `ApprovalBinding.expiresAt` | second precision |
-| `ApprovalBinding.canonicalJson()` member encodings | `toolName` → `ToolName.toString()`; `canonicalArgs` → embedded object; `pluginHash` → `"sha256:<hex>"`; `approvalId` → ULID string; `expiresAt` → `DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss'Z'").withZone(UTC)`; `approverPolicy` → `{"acceptedFactors":[...],"policyId":...,"stepUpRequired":...}` |
+| `ApprovalBinding.canonicalJson()` member encodings | `v` → JSON integer `1` (`ApprovalBinding.BINDING_VERSION`); `toolName` → `ToolName.toString()`; `canonicalArgs` → embedded object; `pluginHash` → `"sha256:<hex>"`; `approvalId` → ULID string; `expiresAt` → `DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss'Z'").withZone(UTC)`; `approverPolicy` → `{"acceptedFactors":[...],"policyId":...,"stepUpRequired":...}` |
 | `ApprovalRequest` | `approvalId.equals(binding.approvalId())`; `bindingHash.constantTimeEquals(binding.hash())` (recomputed); `tier == TIER_2_EXTERNAL_OR_PHYSICAL`; `capability` floor is TIER_2 or tier was escalated (no check beyond tier); `createdAt < binding.expiresAt` and `binding.expiresAt − createdAt ≤ 15 min`; `humanSummary` non-blank ≤ 500; if capability has `STEP_UP` then `binding.approverPolicy.stepUpRequired` is true |
 | `ApprovalGrant` | `credentialId`, `signature` base64url without padding, non-empty; `WEBAUTHN_PASSKEY` ⇒ `authenticatorData` and `clientDataJson` non-null base64url; `NATIVE_DEVICE_KEY` ⇒ both null |
-| `StandingApproval` | `argsConstraint` JSON object; `validFrom`, `expiresAt` second precision; `validFrom < expiresAt ≤ validFrom + 90 days`; `maxUses` null or ≥ 1; capability flags contain neither `NO_STANDING` nor `STEP_UP` nor `SYSTEM`; `bindingHash` equals SHA-256 of `bindingCanonicalJson()`; `grant.approvalId == standingApprovalId`; `grant.bindingHash == bindingHash` |
+| `StandingApproval` | `argsConstraint` JSON object; `validFrom`, `expiresAt` second precision; `validFrom < expiresAt ≤ validFrom + 90 days`; `maxUses` null or ≥ 1; capability flags contain neither `NO_STANDING` nor `STEP_UP` nor `SYSTEM`; `bindingCanonicalJson()` contains `"v":1` and the other 8 members of ADR-003; `bindingHash` equals SHA-256 of `bindingCanonicalJson()`; `grant.approvalId == standingApprovalId`; `grant.bindingHash == bindingHash` |
 
 Signature *verification* is not done in contracts (it is dev-approvals' work in P2/P3); contracts only check shapes and hash equality.
 
@@ -320,7 +321,9 @@ Interfaces and their records are specified in `docs/specs/orchestrator-ports-spe
 
 Tests live in `buddyai-common` (V1–V3, SHA-256 basics) and `buddyai-contracts` (V4–V7). Store each **input** as a test resource file in UTF-8 and compare canonical output byte-for-byte; never rely on platform default charset or line endings (add `*.json -text` to `.gitattributes`).
 
-Expected values were computed by the architect with a reference JCS (Node.js: ES6 `JSON.stringify` for primitives, keys sorted by UTF-16 code units) and hashed with three independent tools that agreed: `shasum -a 256`, `openssl dgst -sha256`, Python `hashlib.sha256`. V1 and V2 also match the published RFC 8785 examples. If a Java result disagrees, the Java side is wrong until proven otherwise; re-verify with `printf '%s' '<canonical>' | openssl dgst -sha256` on a file written with exact bytes.
+Expected values were computed by the architect with a reference JCS (Node.js: ES6 `JSON.stringify` for primitives, keys sorted by UTF-16 code units) and hashed with three independent tools that agreed: `shasum -a 256`, `openssl dgst -sha256`, Python `hashlib.sha256`. V1 and V2 also match the published RFC 8785 examples.
+
+V4–V7 were recomputed on 2026-12-09 after the owner added the binding version member `"v":1` (ADR-003). Procedure: the canonical bytes were produced by a reference canonicaliser (Python `json.dumps(sort_keys=True, ensure_ascii=False, separators=(',',':'))`, valid here because all keys are ASCII and there are no non-integer numbers), which first reproduced the previous V4–V7 hashes exactly before `v` was added; the new byte files were then hashed independently with Python `hashlib.sha256`, `shasum -a 256` and `openssl dgst -sha256`, and all three agreed for every vector. V1–V3 are unchanged. If a Java result disagrees, the Java side is wrong until proven otherwise; re-verify with `printf '%s' '<canonical>' | openssl dgst -sha256` on a file written with exact bytes.
 
 **SHA-256 sanity**
 - `""` → `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`
@@ -359,24 +362,24 @@ Canonical (121 bytes):
 SHA-256: `5a5d978dc1ed6c868518422943a12043a7f472cbceb0b1ba8f09cd0a7346b142`
 
 **V4 — approval binding (ADR-003 worked example)**
-Build with `ApprovalBinding` from: toolName `buddyai-connector-email/send_message`; args `{"to":["alice@example.com"],"subject":"Lunch on Friday?","body":"Hi Alice, are we still on for 12:30? – J","draftId":"01JF8Z5Q4N3XKJ2M7V9T6RWBCE"}`; pluginHash `sha256:e9163c0e59856859af5443317d4465aa57b3bea6ef6b47b76011e321865063e7`; approvalId `01JF8Z5Q4N3XKJ2M7V9T6RWBCD`; nonce = base64url(bytes 0x00..0x1f) = `AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8`; expiresAt `2026-12-09T10:20:00Z`; approverPolicy `owner-strong`, factors `[WEBAUTHN_PASSKEY, NATIVE_DEVICE_KEY]` (constructor must sort), stepUp false.
-Canonical (561 bytes; `–` is raw U+2013):
+Build with `ApprovalBinding` from: v `1` (implicit, `BINDING_VERSION`); toolName `buddyai-connector-email/send_message`; args `{"to":["alice@example.com"],"subject":"Lunch on Friday?","body":"Hi Alice, are we still on for 12:30? – J","draftId":"01JF8Z5Q4N3XKJ2M7V9T6RWBCE"}`; pluginHash `sha256:e9163c0e59856859af5443317d4465aa57b3bea6ef6b47b76011e321865063e7`; approvalId `01JF8Z5Q4N3XKJ2M7V9T6RWBCD`; nonce = base64url(bytes 0x00..0x1f) = `AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8`; expiresAt `2026-12-09T10:20:00Z`; approverPolicy `owner-strong`, factors `[WEBAUTHN_PASSKEY, NATIVE_DEVICE_KEY]` (constructor must sort), stepUp false.
+Canonical (567 bytes; `–` is raw U+2013; `"v":1` sorts last because `v` > `toolName`):
 ```
-{"approvalId":"01JF8Z5Q4N3XKJ2M7V9T6RWBCD","approverPolicy":{"acceptedFactors":["NATIVE_DEVICE_KEY","WEBAUTHN_PASSKEY"],"policyId":"owner-strong","stepUpRequired":false},"canonicalArgs":{"body":"Hi Alice, are we still on for 12:30? – J","draftId":"01JF8Z5Q4N3XKJ2M7V9T6RWBCE","subject":"Lunch on Friday?","to":["alice@example.com"]},"expiresAt":"2026-12-09T10:20:00Z","nonce":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8","pluginHash":"sha256:e9163c0e59856859af5443317d4465aa57b3bea6ef6b47b76011e321865063e7","toolName":"buddyai-connector-email/send_message"}
+{"approvalId":"01JF8Z5Q4N3XKJ2M7V9T6RWBCD","approverPolicy":{"acceptedFactors":["NATIVE_DEVICE_KEY","WEBAUTHN_PASSKEY"],"policyId":"owner-strong","stepUpRequired":false},"canonicalArgs":{"body":"Hi Alice, are we still on for 12:30? – J","draftId":"01JF8Z5Q4N3XKJ2M7V9T6RWBCE","subject":"Lunch on Friday?","to":["alice@example.com"]},"expiresAt":"2026-12-09T10:20:00Z","nonce":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8","pluginHash":"sha256:e9163c0e59856859af5443317d4465aa57b3bea6ef6b47b76011e321865063e7","toolName":"buddyai-connector-email/send_message","v":1}
 ```
-`hash()` → `sha256:bb2767776268fc2c92c5d00fd69e21dd4d865150eee791d66083b271681aeb9e`
+`hash()` → `sha256:e5853e9e19d087042c8de626d3b934de77aca5eacf4a7784f48d70473757af6f`
 
-**V5 — V4 with `subject` = `"Lunch on Saturday?"`** (563 bytes) → `sha256:72127ae8da51f0fbdabdcf6ed3d9bfa688842ab2caedf5944e785810183f1fdf`. Test asserts V5 ≠ V4.
+**V5 — V4 with `subject` = `"Lunch on Saturday?"`** (569 bytes) → `sha256:a7883fe4134e242ab43136467d6c5114975178b67778ed181f9806ef81b3b6b9`. Test asserts V5 ≠ V4.
 
-**V6 — V4 with nonce = base64url(bytes 0x01..0x20) = `AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA`** (561 bytes) → `sha256:a5794d42a45e793ee6821607dc2f351710750f496612cb439f762724d9e3a849`.
+**V6 — V4 with nonce = base64url(bytes 0x01..0x20) = `AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA`** (567 bytes) → `sha256:3e5eba026b11d7d881070d441e3c797d70a6b2eb1ce639e63f90601df8231ab7`. Test asserts V6 ≠ V4.
 
 **V7 — standing approval binding**
-Fields: standingApprovalId `01JF8Z7A2B3C4D5E6F7G8H9J0K`; toolName `buddyai-connector-voice/screen_call`; argsConstraint `{"type":"object","properties":{"mode":{"const":"screen"}},"required":["mode"],"additionalProperties":false}`; pluginHash as V4; validFrom `2026-12-09T00:00:00Z`; expiresAt `2026-12-16T00:00:00Z`; maxUses `null`; approverPolicy as V4.
-Canonical (524 bytes):
+Fields: v `1`; standingApprovalId `01JF8Z7A2B3C4D5E6F7G8H9J0K`; toolName `buddyai-connector-voice/screen_call`; argsConstraint `{"type":"object","properties":{"mode":{"const":"screen"}},"required":["mode"],"additionalProperties":false}`; pluginHash as V4; validFrom `2026-12-09T00:00:00Z`; expiresAt `2026-12-16T00:00:00Z`; maxUses `null`; approverPolicy as V4.
+Canonical (530 bytes; `"v":1` sorts between `toolName` and `validFrom`):
 ```
-{"approverPolicy":{"acceptedFactors":["NATIVE_DEVICE_KEY","WEBAUTHN_PASSKEY"],"policyId":"owner-strong","stepUpRequired":false},"argsConstraint":{"additionalProperties":false,"properties":{"mode":{"const":"screen"}},"required":["mode"],"type":"object"},"expiresAt":"2026-12-16T00:00:00Z","maxUses":null,"pluginHash":"sha256:e9163c0e59856859af5443317d4465aa57b3bea6ef6b47b76011e321865063e7","standingApprovalId":"01JF8Z7A2B3C4D5E6F7G8H9J0K","toolName":"buddyai-connector-voice/screen_call","validFrom":"2026-12-09T00:00:00Z"}
+{"approverPolicy":{"acceptedFactors":["NATIVE_DEVICE_KEY","WEBAUTHN_PASSKEY"],"policyId":"owner-strong","stepUpRequired":false},"argsConstraint":{"additionalProperties":false,"properties":{"mode":{"const":"screen"}},"required":["mode"],"type":"object"},"expiresAt":"2026-12-16T00:00:00Z","maxUses":null,"pluginHash":"sha256:e9163c0e59856859af5443317d4465aa57b3bea6ef6b47b76011e321865063e7","standingApprovalId":"01JF8Z7A2B3C4D5E6F7G8H9J0K","toolName":"buddyai-connector-voice/screen_call","v":1,"validFrom":"2026-12-09T00:00:00Z"}
 ```
-SHA-256: `sha256:b9cd3c94322fb299923ff9c9cdf57b50045fd40c95d4f4a809caa2848bdfeaf1`
+SHA-256: `sha256:c3b743eda0090b173d01a8c30e971dee8a0736210f09c3f51a750f5e637f748d`
 (Test the canonical string and hash via `bindingCanonicalJson()`. Constructing a full `StandingApproval` for `call.screen` is allowed: it has `STANDING_ONLY`, not `NO_STANDING`.)
 
 **Negative vectors (must throw `JcsException`)**
@@ -395,3 +398,4 @@ SHA-256: `sha256:b9cd3c94322fb299923ff9c9cdf57b50045fd40c95d4f4a809caa2848bdfeaf
 6. `ToolCallStatus` distinguishes `UNAVAILABLE`/`UNSUPPORTED` (safe to degrade) from `FAILED`/`AMBIGUOUS`.
 7. `AttachmentRef` added to `MessageReceived` (opaque local refs).
 8. `UserMessage` is always `TRUSTED_USER`.
+9. **Decided 2026-12-09 (owner):** approval and standing-approval bindings carry `"v":1`; V4–V7 recomputed (§10). Previous hashes without `v` (e.g. V4 `bb2767…aeb9e`) are obsolete and must not appear in tests.

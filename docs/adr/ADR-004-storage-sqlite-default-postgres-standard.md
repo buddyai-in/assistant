@@ -53,7 +53,7 @@ The default install (`lite`) must run on a small home server or laptop with no d
 
 ### Storage-conformance suite
 
-- Module `tests/buddyai-storage-conformance`. JUnit 5 abstract test classes take a `StorageFixture` and run once per engine: SQLite (temp file, WAL, FTS5 and sqlite-vec loaded) and PostgreSQL (Testcontainers image `pgvector/pgvector:pg17`).
+- Module `tests/buddyai-storage-conformance`. JUnit 6 (Jupiter) abstract test classes take a `StorageFixture` and run once per engine: SQLite (temp file, WAL, FTS5 and sqlite-vec loaded) and PostgreSQL (Testcontainers image `pgvector/pgvector:pg17`).
 - Every storage feature in P1+ adds conformance tests; a feature is done only when both engines pass in CI.
 - P0 delivers the harness plus smoke tests: migrations apply, FTS query returns a ranked match, vector KNN returns nearest neighbour, conditional update affects exactly 1 row under 2 concurrent attempts.
 
@@ -83,3 +83,4 @@ The default install (`lite`) must run on a small home server or laptop with no d
 6. HikariCP for PostgreSQL pooling.
 7. Audit payload cipher AES-256-GCM with per-subject data keys wrapped by a master key held by the secret broker (details in dev-audit's P1 design, reviewed by architect).
 8. Exact library versions (jOOQ 3.20.x, Flyway 11.x, sqlite-jdbc 3.5x, sqlite-vec 0.1.x) are pinned by dev-foundation in `buddyai-bom` at P0 to the latest patch releases.
+9. **Decided 2026-12-09 (owner):** test framework is JUnit 6 (Jupiter) in all modules, version managed only in `buddyai-bom` (`org.junit:junit-bom` import); Spring Boot's managed JUnit version must converge with it (enforcer `dependencyConvergence`).
