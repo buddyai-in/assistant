@@ -42,6 +42,7 @@ class GeneratedJooqTest {
   void virtualTablesAreNotGenerated() {
     assertThat(Tables.class.getDeclaredFields())
         .extracting(java.lang.reflect.Field::getName)
-        .containsExactly("MEMORY_CHUNKS");
+        .containsExactlyInAnyOrder(
+            "MEMORY_CHUNKS", "ENTITIES", "RELATIONS", "FACTS", "FACT_VERSIONS", "FACT_PROPOSALS");
   }
 }
