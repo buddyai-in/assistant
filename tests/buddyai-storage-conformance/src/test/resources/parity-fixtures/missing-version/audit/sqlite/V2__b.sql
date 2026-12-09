@@ -1,0 +1,1 @@
+ALTER TABLE pf_audit ADD COLUMN note TEXT;

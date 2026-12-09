@@ -2,16 +2,9 @@ package in.buddyai.assistant.tests.storage;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.io.IOException;
-import java.net.URISyntaxException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
+import in.buddyai.assistant.core.storage.FlywayRunner;
 import java.sql.Connection;
 import java.util.List;
-import java.util.Set;
-import java.util.TreeSet;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -37,51 +30,58 @@ class MigrationParityTest {
     }
   }
 
+  /** The root the production FlywayRunner reads: the real audit and memory module folders. */
+  private static final String REAL_ROOT = "db/migration";
+
+  private static final String SMOKE_ROOT = "conformance-fixtures/smoke";
+
   @Test
-  void everyMigrationExistsInBothDialectFolders() throws Exception {
-    Set<String> sqlite = migrationNames("sqlite");
-    Set<String> postgres = migrationNames("postgresql");
-    assertThat(sqlite).isNotEmpty();
-    assertThat(sqlite).isEqualTo(postgres);
+  void realAuditAndMemoryFoldersHaveTheSameVersionSetPerDialect() {
+    assertThat(MigrationVersions.gaps(REAL_ROOT, FlywayRunner.MODULES)).isEmpty();
   }
 
   @Test
-  void migratedSchemasAreEquivalentOnBothEngines() throws Exception {
-    List<String> diff = diff("db/migration");
-    assertThat(diff).as("schema differences between sqlite and postgresql").isEmpty();
+  void fixtureWhereOneDialectMissesAVersionIsDetected() {
+    assertThat(MigrationVersions.gaps("parity-fixtures/missing-version", FlywayRunner.MODULES))
+        .containsExactly("audit: V2 missing for postgresql");
+  }
+
+  @Test
+  void consistentFixtureHasNoGaps() {
+    assertThat(MigrationVersions.gaps("parity-fixtures/consistent", FlywayRunner.MODULES)).isEmpty();
+  }
+
+  @Test
+  void realMigrationsProduceEquivalentSchemasOnBothEngines() throws Exception {
+    assertThat(diff(REAL_ROOT, true)).as("schema differences between sqlite and postgresql").isEmpty();
+  }
+
+  @Test
+  void smokeSchemasAreEquivalentOnBothEngines() throws Exception {
+    assertThat(diff(SMOKE_ROOT, false)).isEmpty();
   }
 
   @Test
   void divergingFixtureMigrationIsDetected() throws Exception {
-    List<String> diff = diff("parity-fixtures/diverging");
+    List<String> diff = diff("parity-fixtures/diverging", false);
     assertThat(diff)
         .anySatisfy(d -> assertThat(d).contains("approvals.consumed_at").contains("type"))
         .anySatisfy(d -> assertThat(d).contains("approvals.note").contains("missing"))
         .anySatisfy(d -> assertThat(d).contains("index").contains("approvals(consumed_at)"));
   }
 
-  private static List<String> diff(String root) throws Exception {
-    try (SqliteFixture sqlite = new SqliteFixture(root);
+  /** {@code runner}: migrate through {@link FlywayRunner} (per-module layout) instead of one flat folder. */
+  private static List<String> diff(String root, boolean runner) throws Exception {
+    try (SqliteFixture sqlite = new SqliteFixture(root, runner);
         PostgresFixture pg =
             new PostgresFixture(
-                container.createDatabase(), container.username(), container.password(), root)) {
+                container.createDatabase(), container.username(), container.password(), root, runner)) {
       sqlite.migrate();
       pg.migrate();
       try (Connection s = sqlite.open();
           Connection p = pg.open()) {
         return SchemaModel.ofSqlite(s).diff(SchemaModel.ofPostgres(p));
       }
-    }
-  }
-
-  private static Set<String> migrationNames(String dialect) throws IOException, URISyntaxException {
-    var url = MigrationParityTest.class.getClassLoader().getResource("db/migration/" + dialect);
-    assertThat(url).as("migration folder for " + dialect).isNotNull();
-    Path dir = Paths.get(url.toURI());
-    try (Stream<Path> files = Files.list(dir)) {
-      Set<String> names = new TreeSet<>();
-      files.map(p -> p.getFileName().toString()).filter(n -> n.endsWith(".sql")).forEach(names::add);
-      return names;
     }
   }
 }

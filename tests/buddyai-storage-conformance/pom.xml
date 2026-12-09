@@ -20,6 +20,31 @@
       <artifactId>buddyai-core-storage</artifactId>
       <scope>test</scope>
     </dependency>
+    <!-- Real module migrations (db/migration/<module>/<dialect>) arrive on the test classpath.
+         Only their resources are needed. Their transitive deps are excluded: ONNX and DJL pull older
+         commons-compress and jna that win mediation and break the Testcontainers Docker client. -->
+    <dependency>
+      <groupId>in.buddyai</groupId>
+      <artifactId>buddyai-core-audit</artifactId>
+      <scope>test</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>*</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>in.buddyai</groupId>
+      <artifactId>buddyai-core-memory</artifactId>
+      <scope>test</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>*</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
     <dependency>
       <groupId>org.flywaydb</groupId>
       <artifactId>flyway-core</artifactId>
