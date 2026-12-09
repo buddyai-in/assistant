@@ -23,7 +23,14 @@ final class SqliteFixture implements StorageFixture {
   private final Path dir;
   private final SQLiteDataSource dataSource;
 
+  private final String migrationRoot;
+
   SqliteFixture() throws IOException {
+    this("db/migration");
+  }
+
+  SqliteFixture(String migrationRoot) throws IOException {
+    this.migrationRoot = migrationRoot;
     this.dir = Files.createTempDirectory("buddyai-conformance-");
     Path vecLibrary = SqliteVecLocator.locate();
 
@@ -67,7 +74,7 @@ final class SqliteFixture implements StorageFixture {
   public void migrate() {
     Flyway.configure()
         .dataSource(dataSource)
-        .locations("classpath:db/migration/sqlite")
+        .locations("classpath:" + migrationRoot + "/sqlite")
         .load()
         .migrate();
   }

@@ -11,11 +11,17 @@ final class PostgresFixture implements StorageFixture {
   private final String url;
   private final String user;
   private final String password;
+  private final String migrationRoot;
 
   PostgresFixture(String url, String user, String password) {
+    this(url, user, password, "db/migration");
+  }
+
+  PostgresFixture(String url, String user, String password, String migrationRoot) {
     this.url = url;
     this.user = user;
     this.password = password;
+    this.migrationRoot = migrationRoot;
   }
 
   @Override
@@ -27,7 +33,7 @@ final class PostgresFixture implements StorageFixture {
   public void migrate() {
     Flyway.configure()
         .dataSource(url, user, password)
-        .locations("classpath:db/migration/postgresql")
+        .locations("classpath:" + migrationRoot + "/postgresql")
         .load()
         .migrate();
   }
