@@ -92,7 +92,7 @@ Recorded after the team-lead review of CP-P0-02 (merged). Versions below are the
 | Item | ADR said | Actual | Risk | Ruling |
 |---|---|---|---|---|
 | jOOQ | 3.20.x | 3.21.10 | Low | Accepted. |
-| Flyway (`flyway-core` + database modules) | 11.x | 13.13.0 | Medium | Provisionally accepted, conditional on XQ-P0-03. |
+| Flyway (`flyway-core` + database modules) | 11.x | 13.13.0 | Medium | Accepted for P0 after XQ-P0-03 (conditions (a), (b) proven); condition (c) is a P3 check, see "Result". |
 | sqlite-jdbc | 3.5x | 3.55.0.0 | Low | Accepted. |
 | PostgreSQL JDBC | — | 42.7.15 | Low | Accepted. |
 | HikariCP | — | 7.1.0 | Low | Accepted. |
@@ -102,3 +102,7 @@ Recorded after the team-lead review of CP-P0-02 (merged). Versions below are the
 **Flyway 13 condition.** Spring Boot 4.2 expects Flyway 12.11 and Flyway 13's SQLite support is unverified. XQ-P0-03 (in progress) must prove, on Flyway 13.13.0: (a) the `db/migration/sqlite/` and `db/migration/postgresql/` migrations apply on both engines; (b) the SQLite smoke tests (WAL, FTS5, sqlite-vec) pass after migration; (c) core-app's Boot 4.2 Flyway auto-configuration starts against 13.13.0 (or core-app drives Flyway explicitly and that path is tested). Per the ADR-001 Amendment 1 rule, the version comes from `buddyai-bom` for the whole reactor.
 
 **Fallback.** If any of (a)–(c) fails, `buddyai-bom` pins Flyway to the Boot-managed line (12.11.x, latest patch) for the whole reactor, and this amendment is updated with the result. No module may override the Flyway version locally. P0 gate item 6 is not signed off until XQ-P0-03 records which line is in use.
+
+**Result (recorded by the architect at the P0 gate, 2026-12-09).** XQ-P0-03 passed on Flyway 13.13.0 from `buddyai-bom`: (a) `db/migration/sqlite/` and `db/migration/postgresql/` apply on SQLite and on PostgreSQL 17 + pgvector (`migrationApplies` on both engines, `MigrationParityTest` 3/3); (b) the SQLite smoke tests pass after migration (WAL + sqlite-vec loaded, FTS5 ranked match, vector KNN, single-use conditional UPDATE). Evidence: `tests/buddyai-storage-conformance`, 16 tests, 0 failures, 0 skipped, re-run by the architect with `mvn -B verify` on JDK 25 (macOS arm64, Docker available). **The line in use is Flyway 13.13.0; the 12.11.x fallback was not taken.**
+
+Condition (c), core-app's Boot 4.2 Flyway auto-configuration against 13.13.0, cannot be tested in P0 because `buddyai-core-app` is a skeleton with no Boot context. It is carried as a **P3 check** (first phase in which core-app gets a Boot context with a datasource): a core-app context test must start with Flyway auto-configuration (or with core-app driving Flyway explicitly, and that path tested) on both SQLite and PostgreSQL. If it fails, the fallback above applies (12.11.x in `buddyai-bom` for the whole reactor, the conformance suite re-run, and this amendment updated). Until then no module may depend on Boot's Flyway auto-configuration. P1 memory/audit migrations run on 13.13.0 through the conformance harness, which drives Flyway directly.

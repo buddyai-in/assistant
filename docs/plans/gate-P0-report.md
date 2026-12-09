@@ -15,9 +15,9 @@
 | 4 | Contracts types, invariants, round trips | MET-LOCALLY |
 | 5 | Manifest JSON Schema valid/invalid samples | MET-LOCALLY |
 | 6 | Storage conformance on SQLite and PostgreSQL | MET-LOCALLY (Flyway 13 condition (c) open, see below) |
-| 7 | ADR-001..005 Accepted, amendments recorded | MET (with one amendment text still owed, see below) |
+| 7 | ADR-001..005 Accepted, amendments recorded | MET (Flyway result recorded in ADR-004 Amendment 1 at sign-off) |
 | 8 | Spike reports filed | MET (5 of 5 files exist; findings partly negative or unverified, which does not fail the gate) |
-| 9 | This report | MET once the architect has checked the counts; the architect check is pending |
+| 9 | This report | MET (architect re-ran and matched the counts, see `docs/plans/gate-P0.md`) |
 
 No criterion is NOT MET. Criteria 1 and 2 literally require the Linux, macOS and Windows CI runners and cannot be closed until the first CI run.
 
@@ -46,7 +46,7 @@ Local command (all three suites):
 
 Verdict: MET-LOCALLY. Observed on macOS arm64 only. The criterion text requires Linux, macOS and Windows runners; the byte-exactness guards (`.gitattributes` `*.json -text`) have not been exercised on Windows.
 
-Note for the architect: V1's printed input in contracts-spec section 10 has a corrupted string tail (unescaped quote, not valid JSON). `JcsGoldenTest.v1_rfc8785_numbers_escapes_literals` uses the RFC 8785 section 3.2.2 tail in `v1-input.json`; the expected canonical string, hex (118 bytes) and hash `2d5e01a3...8baacb` are the spec's unchanged. The spec text should be corrected (a TODO in the test records this).
+Note on V1 (corrected by the architect at sign-off): the original note here said V1's printed input in contracts-spec section 10 was still corrupted. That is wrong. The spec line was fixed in commit 747f79e (contracts-spec section 12 ruling 1), before this report. The line inside the markdown fence, taken byte-for-byte, is valid JSON and canonicalizes to the stated 118 bytes, hex and hash `2d5e01a3...8baacb`, the same result as `golden/v1-input.json` (which holds `€` raw, as section 10 allows). Nothing in the spec needs fixing. The TODO in `JcsGoldenTest.v1_rfc8785_numbers_escapes_literals` is stale and is removed in P1 (contracts-spec section 12 ruling 13).
 
 ## Criterion 2 - Full reactor verify
 
@@ -112,7 +112,7 @@ Command: `mvn -B verify` (module `tests/buddyai-storage-conformance`, 16 tests, 
 The migrations are applied with Flyway 13.13.0 (the version in `buddyai-bom`) on both engines, which proves ADR-004 Amendment 1 conditions (a) and (b). Verdict: MET-LOCALLY.
 
 Not verified or open:
-- ADR-004 Amendment 1 condition (c), core-app's Boot 4.2 Flyway auto-configuration against Flyway 13.13.0, is untestable today (core-app is a skeleton with no Boot context). The amendment says gate item 6 is not signed off until XQ-P0-03 records which Flyway line is in use. The line in use is 13.13.0 (no fallback to 12.11), but the ADR-004 amendment text has not been updated with that result. The architect or tl-core-platform must record it, with (c) carried to the first core-app Boot context in P1.
+- ADR-004 Amendment 1 condition (c), core-app's Boot 4.2 Flyway auto-configuration against Flyway 13.13.0, is untestable today (core-app is a skeleton with no Boot context). The line in use is 13.13.0 (no fallback to 12.11). Resolved at sign-off: the architect recorded this in ADR-004 Amendment 1 "Result", and (c) is carried as a P3 check (core-app gets its Boot context in P3, not P1).
 - The Windows PowerShell fetch script `scripts/fetch-sqlite-vec.ps1` has never been run. The Linux and Windows sqlite-vec archives were never fetched here (only the macOS arm64 archive).
 - SQLite on Linux/Windows and PostgreSQL on a Linux CI runner were not run. The CI workflow intends PostgreSQL tests to fail rather than skip on Linux when Docker is missing (per the comment in `PostgresStorageConformanceTest`); not exercised.
 
@@ -127,7 +127,7 @@ Amendments:
 - ADR-004 Amendment 1: jOOQ 3.21.10, Flyway 13.13.0 (provisional, conditional on XQ-P0-03), sqlite-jdbc 3.55.0.0, PostgreSQL JDBC 42.7.15, HikariCP 7.1.0, JUnit 6.1.3, Testcontainers 2.0.5.
 - ADR-002, ADR-003, ADR-005 have no amendments; the 2026-12-09 owner decisions are recorded inside ADR-002/003 and the kickoff plan.
 
-Verdict: MET. Caveat: the Flyway result (above) is still to be written into ADR-004 Amendment 1 before the architect signs criterion 6/7.
+Verdict: MET. The Flyway result is now recorded in ADR-004 Amendment 1 "Result" (architect, at sign-off).
 
 ## Criterion 8 - Spike reports
 
@@ -164,11 +164,15 @@ Provided. The second half of the criterion (architect checks that the tests actu
 1. Declare `buddyai-bom` as a `pom`-type dependency of the architecture-tests (IT) module so reactor order is explicit (ADR-001 Amendment 3 row 7; due before P1, CP-P0-10).
 2. First Windows CI run: check `VersionAlignmentTest` (`bin/mvn.cmd` launcher); fix the launcher, do not skip the test (Amendment 3 row 8). dev-qa reports in the P1 gate if not available sooner.
 3. First CI run in general: confirm criteria 1, 2, 6 on the matrix and the image build; open fix tasks for whatever fails.
-4. Record the Flyway line (13.13.0) result in ADR-004 Amendment 1; test condition (c) when core-app gets its Boot context; fallback is 12.11.x in the BOM for the whole reactor.
-5. Correct contracts-spec section 10 V1 input (corrupted string tail); the test uses the RFC 8785 tail.
-6. CN-P0-01 open question for the lead/CP-P0-08 owner: event `occurredAt` = TDLib `message.date`, `provenance.observedAt` = receipt time. Confirm that split (CN-P0-02 maps `envelope.timestamp` to `occurredAt` the same way).
-7. Lock-jam alert channel decision (P0 plan/CN-P0-03 safety review): which channel carries the lock-jam alert; owner decision needed before P5 home work. Also the tl-connectors safety review of the CN-P0-03 automations before P5 use.
+4. Done at sign-off: Flyway 13.13.0 recorded in ADR-004 Amendment 1 "Result". Condition (c) is a P3 check (core-app Boot context); fallback is 12.11.x in the BOM for the whole reactor.
+5. Withdrawn: the contracts-spec section 10 V1 input is valid and correct (see the corrected note under criterion 1). Remaining action: remove the stale TODO in `JcsGoldenTest` (dev-foundation, P1).
+6. Answered at sign-off: confirmed. `occurredAt` = source-asserted time (TDLib `message.date`, signal-cli `envelope.timestamp`), `provenance.observedAt` = receipt time from the injected `InstantSource`; security-relevant time decisions use `observedAt` only. Recorded in contracts-spec section 8 and section 12 ruling 12.
+7. Lock-jam alert channel decision. Source: `docs/spikes/CN-P0-03.md`, "Gaps" item 1 (a jammed or offline lock only raises an HA persistent notification; no retry, push or siren; needs a notify target decision such as `mobile_app` push or siren), with item 2 (persistent notifications are not reliable alerting; independent channel when BuddyAI or the phone is down). Owner decision needed before P5 home work. Also the tl-connectors safety review of the CN-P0-03 automations (all ten gaps) before P5 use.
 8. Bytecode scanning pass of the Skill-Builder static scanner deferred to P7 (XQ-P0-06).
 9. CN-P0-01: verify TDLib on Linux amd64 and macOS arm64 (needs cmake on a macOS runner and an amd64 runner).
-10. Red-team and e2e modules are placeholders (1 `SkeletonTest` each); the 20 red-team scenarios are due by P7, with the P1 set to be added in P1.
+10. Red-team and e2e modules are placeholders (1 `SkeletonTest` each). Expected for P0 (architect, at sign-off): P0 only requires the module skeleton. Per docs/TEAM.md the first red-team scenarios are due in P2 (6, 8, 9, 10) and the first e2e test in P4 (email draft-and-send); P1 adds none.
 11. P1: the sqlite-vec archives for platforms other than macOS arm64 have a recorded SHA-256 but were only reviewed against the upstream checksums, not exercised.
+
+## Architect review (2026-12-09)
+
+Counts re-run and matched (285 surefire tests, 0 failures/errors/skipped; invoker 10/10; golden suites 13 + 24 + 9). Corrections made in this file: criterion 1 V1 note (the spec was not corrupted), criterion 6 and 7 Flyway caveats (resolved in ADR-004), criterion 9, follow-ups 4, 5, 6, 7, 10. Verdict and conditions: `docs/plans/gate-P0.md`.
