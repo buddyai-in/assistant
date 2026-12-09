@@ -35,6 +35,11 @@
     <hikaricp.version>7.1.0</hikaricp.version>
     <json-schema-validator.version>3.0.9</json-schema-validator.version>
 
+    <!-- Convergence pins (ADR-001 amendment, proposed): DJL 0.41.0 and Testcontainers 2.0.5 disagree on these. -->
+    <slf4j.version>2.0.17</slf4j.version>
+    <commons-compress.version>1.28.0</commons-compress.version>
+    <jna.version>5.18.1</jna.version>
+
   </properties>
 
   <dependencyManagement>
@@ -67,6 +72,28 @@
         <version>${mcp-bom.version}</version>
         <type>pom</type>
         <scope>import</scope>
+      </dependency>
+
+      <!-- Convergence pins -->
+      <dependency>
+        <groupId>org.slf4j</groupId>
+        <artifactId>slf4j-api</artifactId>
+        <version>${slf4j.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.commons</groupId>
+        <artifactId>commons-compress</artifactId>
+        <version>${commons-compress.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>net.java.dev.jna</groupId>
+        <artifactId>jna</artifactId>
+        <version>${jna.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>net.java.dev.jna</groupId>
+        <artifactId>jna-platform</artifactId>
+        <version>${jna.version}</version>
       </dependency>
 
       <!-- Pinned libraries -->

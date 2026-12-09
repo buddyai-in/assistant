@@ -225,3 +225,13 @@ Recorded with ADR-006 (core-platform-P1 NA-1).
 
 - Only core-audit, core-memory, core-app and tests/* may depend on core-storage. The core group POM's `bannedDependencies` bans it for every other core module, and an invoker IT fixture (core-security depending on core-storage) must fail. The ArchUnit layer rule gets the same row. Rule 2 (no access to `core..` from outside core) already covers it.
 - CLAUDE.md's dependency summary was updated by the owner on 2026-12-09 to match this table.
+
+## Amendment (proposed, pending architect): test-scope dependency convergence and BOM pins
+
+Status: proposed, not accepted. Raised by tl-extensibility-quality; drafted by core-platform.
+
+- The parent's `dependencyConvergence` enforcer rule now sets `<excludedScopes/>`, so test scope is checked (maven-enforcer 3.7.0 excludes it by default).
+- Problem: DJL api 0.41.0 (core-memory) brings commons-compress 1.27.1 and jna 5.17.0, which won Maven mediation over Testcontainers 2.0.5 (commons-compress 1.28.0, jna 5.18.1) and broke its Docker client. slf4j-api also diverged (2.0.17 vs 1.7.x declared by Testcontainers/docker-java).
+- Pins added to `buddyai-bom`: `org.slf4j:slf4j-api` 2.0.17, `org.apache.commons:commons-compress` 1.28.0, `net.java.dev.jna:jna` and `jna-platform` 5.18.1. Whole reactor converges including test scope.
+- tests/buddyai-storage-conformance keeps its `*:*` exclusions on core-audit and core-memory (they are there only for migration files). They are no longer needed for correctness: with them removed and the pins in place, the reactor still converges.
+- Revisit the pins when DJL or Testcontainers is upgraded.
