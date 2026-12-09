@@ -27,9 +27,9 @@
 
 | ID | Task | Owner | Depends on | Acceptance test | Status |
 |---|---|---|---|---|---|
-| XQ-P0-01 | CI matrix skeleton (GitHub Actions): `mvn -B verify` on ubuntu (amd64 + arm64), macOS (arm64), Windows (amd64); Temurin 25; Maven cache; test reports uploaded | dev-qa | CP-P0-01 | A PR run shows green jobs on all 4 runners; a deliberately failing test turns the matrix red | Not started |
-| XQ-P0-02 | Multi-arch container image skeleton for core-app (linux/amd64, linux/arm64) built in CI (no push) | dev-qa | CP-P0-01, XQ-P0-01 | CI job builds both platforms with buildx; image runs `java -version` as non-root | Not started |
-| XQ-P0-03 | Storage-conformance harness `tests/buddyai-storage-conformance` per ADR-004: `StorageFixture` for SQLite (WAL, FTS5, sqlite-vec loaded) and PostgreSQL (`pgvector/pgvector:pg17` via Testcontainers); abstract test base runs each test on both | dev-qa | CP-P0-02 | Smoke tests pass on both engines: migration applies, FTS returns ranked match, vector KNN returns the nearest row, conditional UPDATE consume succeeds exactly once under 2 concurrent attempts; Linux CI runs both, macOS/Windows run SQLite | Not started |
+| XQ-P0-01 | CI matrix skeleton (GitHub Actions): `mvn -B verify` on ubuntu (amd64 + arm64), macOS (arm64), Windows (amd64); Temurin 25; Maven cache; test reports uploaded | dev-qa | CP-P0-01 | A PR run shows green jobs on all 4 runners; a deliberately failing test turns the matrix red | Done |
+| XQ-P0-02 | Multi-arch container image skeleton for core-app (linux/amd64, linux/arm64) built in CI (no push) | dev-qa | CP-P0-01, XQ-P0-01 | CI job builds both platforms with buildx; image runs `java -version` as non-root | Done |
+| XQ-P0-03 | Storage-conformance harness `tests/buddyai-storage-conformance` per ADR-004: `StorageFixture` for SQLite (WAL, FTS5, sqlite-vec loaded) and PostgreSQL (`pgvector/pgvector:pg17` via Testcontainers); abstract test base runs each test on both | dev-qa | CP-P0-02 | Smoke tests pass on both engines: migration applies, FTS returns ranked match, vector KNN returns the nearest row, conditional UPDATE consume succeeds exactly once under 2 concurrent attempts; Linux CI runs both, macOS/Windows run SQLite | Done |
 | XQ-P0-04 | Gate job: run golden-vector tests (CP-P0-03, CP-P0-07) on all CI OSes and publish results; write `docs/plans/gate-P0-report.md` | dev-qa | XQ-P0-01, CP-P0-03, CP-P0-07 | Report lists each gate criterion below with command, runner and result | Not started |
 | XQ-P0-05 (spike) | Telephony media stream spike: provider-style WebSocket media stream (μ-law 8 kHz frames) into a Java pipeline on virtual threads; latency measurement harness | dev-voice | — | Replay of a recorded stream fixture through the harness prints p50/p95 frame-in → pipeline-out latency; report in `docs/spikes/XQ-P0-05.md` | Not started |
 | XQ-P0-06 (spike) | Skill-Builder sandbox image (distroless JRE 25 + JBang, non-root, read-only rootfs) and static scanner prototype (JavaParser AST + ArchUnit + SpotBugs/FindSecBugs) | dev-skillbuilder | — | `docker run --network=none --read-only` runs a hello JBang plugin; an egress probe inside fails; scanner flags fixtures using `Runtime.exec`, `ProcessBuilder`, reflection, `java.net.Socket`, and passes a clean fixture | Not started |
@@ -63,3 +63,10 @@ The owner decided the five open questions:
 3. **`call.screen` vs taint rule T1.** Inbound screening is allowed only under a standing approval the owner explicitly enables; default off (ADR-002 decision 5). Implementation in P6.
 4. **Secret-broker audit.** The broker sends audit events (never secret values) to core-audit (ADR-002 decision 6, ADR-001 choice 8). Implementation in P2.
 5. **`approve.strong`.** Stays a `SYSTEM` capability the planner can never call (ADR-002 decision 7, ADR-005).
+
+## Follow-ups from XQ-P0-01..03 review (must close before P1)
+
+| ID | Task | Owner | Acceptance test | Status |
+|---|---|---|---|---|
+| XQ-P0-07 | sqlite-vec supply chain: commit `sqlite-vec.sha256` with origin + reviewer sign-off, add a fetch script whose output CI caches; tests must not fetch from GitHub (prefer a pinned artifact in our own Maven repository) | dev-qa | Storage-conformance tests pass with network disabled after one fetch; a tampered archive is rejected | Not started |
+| XQ-P0-08 | Pin `pgvector/pgvector:pg17` by digest; MigrationParityTest compares the resulting schemas of both engines, not only file names | dev-qa | Parity test fails when one dialect's migration diverges in schema | Not started |
