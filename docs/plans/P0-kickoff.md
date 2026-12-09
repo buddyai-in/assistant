@@ -68,5 +68,5 @@ The owner decided the five open questions:
 
 | ID | Task | Owner | Acceptance test | Status |
 |---|---|---|---|---|
-| XQ-P0-07 | sqlite-vec supply chain: commit `sqlite-vec.sha256` with origin + reviewer sign-off, add a fetch script whose output CI caches; tests must not fetch from GitHub (prefer a pinned artifact in our own Maven repository) | dev-qa | Storage-conformance tests pass with network disabled after one fetch; a tampered archive is rejected | Not started |
-| XQ-P0-08 | Pin `pgvector/pgvector:pg17` by digest; MigrationParityTest compares the resulting schemas of both engines, not only file names | dev-qa | Parity test fails when one dialect's migration diverges in schema | Not started |
+| XQ-P0-07 | sqlite-vec supply chain: commit `sqlite-vec.sha256` with origin + reviewer sign-off, add a fetch script whose output CI caches; tests must not fetch from GitHub (prefer a pinned artifact in our own Maven repository) | dev-qa | Storage-conformance tests pass with network disabled after one fetch; a tampered archive is rejected | Done |
+| XQ-P0-08 | Pin `pgvector/pgvector:pg17` by digest; MigrationParityTest compares the resulting schemas of both engines, not only file names | dev-qa | Parity test fails when one dialect's migration diverges in schema | Done |
