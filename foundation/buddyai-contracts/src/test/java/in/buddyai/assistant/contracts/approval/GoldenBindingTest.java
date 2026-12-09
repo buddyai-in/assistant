@@ -14,7 +14,12 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Golden vectors V4-V7 of docs/specs/contracts-spec.md section 10 (binding version "v":1). Expected
@@ -148,6 +153,62 @@ class GoldenBindingTest {
     CanonicalJson extra = CanonicalJson.of(canonical.replace(",\"v\":1", ",\"v\":1,\"x\":1"));
     assertThatThrownBy(() -> ApprovalBinding.fromCanonicalJson(extra)).isInstanceOf(IllegalArgumentException.class);
     assertThat(ApprovalBinding.BINDING_VERSION).isEqualTo(1);
+  }
+
+  private record Case(String name, java.util.function.Consumer<ObjectNode> mutate) {
+    @Override
+    public String toString() {
+      return name;
+    }
+  }
+
+  private static Case c(String name, java.util.function.Consumer<ObjectNode> mutate) {
+    return new Case(name, mutate);
+  }
+
+  static Stream<Case> malformedBindings() {
+    Stream.Builder<Case> b = Stream.builder();
+    for (String m : new String[] {"toolName", "canonicalArgs", "pluginHash", "approvalId", "nonce", "expiresAt", "approverPolicy"}) {
+      b.add(c("missing " + m, o -> o.remove(m)));
+    }
+    b.add(c("extra top-level member", o -> o.put("extra", 1)));
+    b.add(c("approverPolicy extra member", o -> ((ObjectNode) o.get("approverPolicy")).put("extra", 1)));
+    for (String m : new String[] {"policyId", "acceptedFactors", "stepUpRequired"}) {
+      b.add(c("approverPolicy missing " + m, o -> ((ObjectNode) o.get("approverPolicy")).remove(m)));
+    }
+    b.add(c("approverPolicy not an object", o -> o.put("approverPolicy", "owner-strong")));
+    b.add(c("approverPolicy.acceptedFactors not an array", o -> ((ObjectNode) o.get("approverPolicy")).put("acceptedFactors", "NATIVE_DEVICE_KEY")));
+    b.add(c("approverPolicy.stepUpRequired not a boolean", o -> ((ObjectNode) o.get("approverPolicy")).put("stepUpRequired", "false")));
+    b.add(c("approverPolicy.policyId wrong type", o -> ((ObjectNode) o.get("approverPolicy")).put("policyId", 7)));
+    b.add(c("unknown factor", o -> ((ObjectNode) o.get("approverPolicy")).putArray("acceptedFactors").add("NOT_A_FACTOR")));
+    b.add(c("lowercase factor", o -> ((ObjectNode) o.get("approverPolicy")).putArray("acceptedFactors").add("native_device_key")));
+    b.add(c("expiresAt with +00:00 offset", o -> o.put("expiresAt", "2026-12-09T10:20:00+00:00")));
+    b.add(c("expiresAt with +05:30 offset", o -> o.put("expiresAt", "2026-12-09T15:50:00+05:30")));
+    b.add(c("expiresAt not a string", o -> o.put("expiresAt", 1796811600)));
+    b.add(c("nonce not a string", o -> o.put("nonce", 5)));
+    b.add(c("toolName not a string", o -> o.put("toolName", 5)));
+    b.add(c("pluginHash malformed", o -> o.put("pluginHash", "sha256:xyz")));
+    b.add(c("approvalId malformed", o -> o.put("approvalId", "not-a-ulid")));
+    b.add(c("canonicalArgs not an object", o -> o.putArray("canonicalArgs")));
+    return b.build();
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("malformedBindings")
+  void fromCanonicalJsonRejectsMalformedBindings(Case bad) {
+    JsonNode tree = BuddyJson.mapper().readTree(v4("Lunch on Friday?", NONCE_V4).canonicalJson().value());
+    ObjectNode o = (ObjectNode) tree;
+    bad.mutate().accept(o);
+    CanonicalJson tampered = CanonicalJson.of(o);
+    assertThatThrownBy(() -> ApprovalBinding.fromCanonicalJson(tampered)).isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void fromCanonicalJsonRejectsNonObjects() {
+    for (String bad : new String[] {"[]", "[1]", "\"binding\"", "1", "true", "null"}) {
+      CanonicalJson t = CanonicalJson.of(bad);
+      assertThatThrownBy(() -> ApprovalBinding.fromCanonicalJson(t)).as(bad).isInstanceOf(IllegalArgumentException.class);
+    }
   }
 
   @Test
