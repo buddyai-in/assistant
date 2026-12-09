@@ -40,6 +40,18 @@
   <build>
     <plugins>
       <plugin>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <systemPropertyVariables>
+            <!-- DJL tokenizers: no native download and no writes to ~/.djl.ai during tests. The runtime sets the
+                 same flag with its cache under ~/.buddyai (CP-P1-13). -->
+            <ai.djl.offline>true</ai.djl.offline>
+            <ENGINE_CACHE_DIR>${project.build.directory}/djl</ENGINE_CACHE_DIR>
+            <basedir>${project.basedir}</basedir>
+          </systemPropertyVariables>
+        </configuration>
+      </plugin>
+      <plugin>
         <artifactId>maven-enforcer-plugin</artifactId>
         <executions>
           <execution>

@@ -36,6 +36,12 @@ class TokenizerLoadTest {
         HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(tokenizerJson)));
     assertThat(actual).as("pinned sha256 of tokenizer.json").isEqualTo(expected);
 
+    // Review item 2: never download natives and never write to ~/.djl.ai during tests.
+    assertThat(System.getProperty("ai.djl.offline")).isEqualTo("true");
+    Path engineCache = Path.of(System.getProperty("ENGINE_CACHE_DIR"));
+    assertThat(engineCache.toAbsolutePath().toString()).contains("target");
+    assertThat(engineCache).isNotEqualTo(Path.of(System.getProperty("user.home"), ".djl.ai"));
+
     try (HuggingFaceTokenizer tokenizer = HuggingFaceTokenizer.newInstance(tokenizerJson)) {
       long[] english = tokenizer.encode("query: hello world").getIds();
       long[] hindi = tokenizer.encode("passage: नमस्ते दुनिया").getIds();
@@ -44,6 +50,7 @@ class TokenizerLoadTest {
       assertThat(english[english.length - 1]).isEqualTo(2L);
       assertThat(hindi.length).isGreaterThan(4);
       assertThat(hindi[0]).isZero();
+      assertThat(engineCache.resolve("tokenizers")).as("natives extracted under the build dir").isDirectory();
     }
   }
 
