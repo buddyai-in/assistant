@@ -1,0 +1,62 @@
+# P0 Foundation — kickoff plan
+
+- Author: architect, 2026-12-09
+- Inputs: ADR-001..005, docs/specs/contracts-spec.md, connector-spi-spec.md, orchestrator-ports-spec.md
+- TLs may split tasks further in their own `docs/plans/<team>-P0.md`; IDs below stay stable.
+- Branch per task: `<team>/<task-id>-<slug>`; every task is test-first and reports command + output.
+- Spikes live in `spikes/<task-id>/` (outside the Maven reactor) and end with a short report `docs/spikes/<task-id>.md`; spikes do not block the gate (except where marked).
+
+## Core Platform (lead: tl-core-platform)
+
+| ID | Task | Owner | Depends on | Acceptance test | Status |
+|---|---|---|---|---|---|
+| CP-P0-01 | Parent POM `buddyai-parent` (Java 25 `release`, UTF-8, reproducible `outputTimestamp`, plugin versions) and full module skeleton per ADR-001 §2 (empty modules, one placeholder test each; `mobile/` excluded) | dev-foundation | — | `mvn -B -q verify` passes on the whole reactor; `mvn -q help:evaluate -Dexpression=project.modules` lists every module of ADR-001 | Not started |
+| CP-P0-02 | `buddyai-bom` with pinned versions (Jackson 3, JSpecify, JUnit, AssertJ, ArchUnit, Testcontainers, jOOQ, Flyway, sqlite-jdbc, PostgreSQL JDBC, HikariCP, MCP Java SDK BOM, Spring Boot BOM import for core-app/surfaces only) | dev-foundation | CP-P0-01 | `mvn -B verify` with enforcer `dependencyConvergence` green; CI script `scripts/check-no-versions.sh` finds no `<version>` on dependencies in module POMs | Not started |
+| CP-P0-03 | `buddyai-common` JSON + hash: `Jcs`, `JcsException`, `CanonicalJson`, `BuddyJson`, `Sha256`, `Sha256Digest` (contracts-spec §1) | dev-foundation | CP-P0-01 | `mvn -B -pl foundation/buddyai-common test` — golden vectors V1, V2, V3, SHA-256 sanity, all 4 negative vectors pass | Not started |
+| CP-P0-04 | `buddyai-common` ids/time/result: `Ulid` (monotonic), `MutableInstantSource` (test-jar), `Result`; `module-info.java` for common | dev-foundation | CP-P0-01 | Tests: ULID regex, monotonic ordering of 10 000 ids in one ms, timestamp round trip, JPMS module resolves (`--module-path` test run) | Not started |
+| CP-P0-05 | contracts: `TrustLevel`, `PrivacyClass`, `Provenance`, `Taint`, `RiskTier`, `CapabilityId`, `CapabilityFlag`, `CapabilityDescriptor`, `CapabilityCatalog` (contracts-spec §2–4, ADR-005 table) | dev-foundation | CP-P0-03, CP-P0-04 | Invariant test per row of §2–4; catalog test asserts all 19 rows match ADR-005 exactly; `RiskTier.max(SAFETY_REFLEX, …)` throws | Not started |
+| CP-P0-06 | contracts: tool + plugin types (`ToolName`, `ToolSchema`, `ToolCallProposal`, `ToolCallStatus`, `ToolCallResult`, `Platform`, `TosRisk`, `HealthCheckSpec`, `SecretRequirement`, `CapabilityDeclaration`, `PluginManifest`) | dev-foundation | CP-P0-05 | Invariant tests incl. under-floor tier rejected, `any`+`linux` rejected; Jackson round trip of a sample manifest equals input after JCS | Not started |
+| CP-P0-07 | contracts: approval types (`ApproverFactor`, `ApproverPolicy`, `ApprovalBinding`, `ApprovalRequest`, `ApprovalGrant`, `ApprovalOutcome`, `ApprovalState`, `StandingApproval`) | dev-foundation | CP-P0-05, CP-P0-06 | Golden vectors V4, V5, V6, V7 pass byte-for-byte and hash-for-hash; `ApprovalRequest` with wrong `bindingHash` throws; TTL > 15 min throws; standing approval on `home.lock` throws | Not started |
+| CP-P0-08 | contracts: sealed `Event` hierarchy (8 records + `AttachmentRef`, `CallEventKind`) with Jackson polymorphism | dev-foundation | CP-P0-05, CP-P0-07 | Round-trip test per subtype with `"type"` discriminator; trust/privacy invariant tests per contracts-spec §8; unknown `type` fails | Not started |
+| CP-P0-09 | contracts: ports (`NotificationPort`, `ApprovalChannelPort`, `EventIngressPort` + records/enums) ; `buddyai-plugin-api` skeleton (empty API package, `module-info`) ; `module-info` for contracts | dev-foundation | CP-P0-07, CP-P0-08 | Compiles as JPMS modules; invariant tests for `Notification`, `NotificationAction`, `SessionRef`; plugin-api has zero internal dependencies (`mvn dependency:tree` check in test) | Not started |
+| CP-P0-10 | maven-enforcer rules: global bans (ADR-001 §4) + per-group `bannedDependencies` (§3) | dev-foundation | CP-P0-02 | maven-invoker ITs: fixture connector module depending on `buddyai-core-memory` fails; fixture core module depending on `spring-context` fails; clean reactor passes | Not started |
+| CP-P0-11 | ArchUnit base rules in `tests/buddyai-architecture-tests` (ADR-001 §5 rules 1–7) | dev-foundation | CP-P0-01, CP-P0-09 | Each rule has a negative fixture package that the rule must reject (test asserts the violation is reported); rules pass on the real reactor | Not started |
+| CP-P0-12 | `buddyai-connector-spi`: manifest JSON Schema resource + SPI interfaces/records from connector-spi-spec §2, §5 | dev-foundation | CP-P0-06 | Schema validates 3 valid sample manifests and rejects 8 invalid ones (one per rule in §2, incl. `approve.strong`, bare `*` egress, `any`+`linux`); SPI compiles against contracts only | Not started |
+
+## Extensibility & Quality (lead: tl-extensibility-quality)
+
+| ID | Task | Owner | Depends on | Acceptance test | Status |
+|---|---|---|---|---|---|
+| XQ-P0-01 | CI matrix skeleton (GitHub Actions): `mvn -B verify` on ubuntu (amd64 + arm64), macOS (arm64), Windows (amd64); Temurin 25; Maven cache; test reports uploaded | dev-qa | CP-P0-01 | A PR run shows green jobs on all 4 runners; a deliberately failing test turns the matrix red | Not started |
+| XQ-P0-02 | Multi-arch container image skeleton for core-app (linux/amd64, linux/arm64) built in CI (no push) | dev-qa | CP-P0-01, XQ-P0-01 | CI job builds both platforms with buildx; image runs `java -version` as non-root | Not started |
+| XQ-P0-03 | Storage-conformance harness `tests/buddyai-storage-conformance` per ADR-004: `StorageFixture` for SQLite (WAL, FTS5, sqlite-vec loaded) and PostgreSQL (`pgvector/pgvector:pg17` via Testcontainers); abstract test base runs each test on both | dev-qa | CP-P0-02 | Smoke tests pass on both engines: migration applies, FTS returns ranked match, vector KNN returns the nearest row, conditional UPDATE consume succeeds exactly once under 2 concurrent attempts; Linux CI runs both, macOS/Windows run SQLite | Not started |
+| XQ-P0-04 | Gate job: run golden-vector tests (CP-P0-03, CP-P0-07) on all CI OSes and publish results; write `docs/plans/gate-P0-report.md` | dev-qa | XQ-P0-01, CP-P0-03, CP-P0-07 | Report lists each gate criterion below with command, runner and result | Not started |
+| XQ-P0-05 (spike) | Telephony media stream spike: provider-style WebSocket media stream (μ-law 8 kHz frames) into a Java pipeline on virtual threads; latency measurement harness | dev-voice | — | Replay of a recorded stream fixture through the harness prints p50/p95 frame-in → pipeline-out latency; report in `docs/spikes/XQ-P0-05.md` | Not started |
+| XQ-P0-06 (spike) | Skill-Builder sandbox image (distroless JRE 25 + JBang, non-root, read-only rootfs) and static scanner prototype (JavaParser AST + ArchUnit + SpotBugs/FindSecBugs) | dev-skillbuilder | — | `docker run --network=none --read-only` runs a hello JBang plugin; an egress probe inside fails; scanner flags fixtures using `Runtime.exec`, `ProcessBuilder`, reflection, `java.net.Socket`, and passes a clean fixture | Not started |
+
+## Connectors & Edge (lead: tl-connectors)
+
+| ID | Task | Owner | Depends on | Acceptance test | Status |
+|---|---|---|---|---|---|
+| CN-P0-01 (spike) | TDLib Java bindings spike: build/load TDLib on Linux and macOS, receive an update, map it to a `MessageReceived` JSON shape (contracts-spec §8) | dev-messaging | CP-P0-08 for final mapping (can start on the spec) | Recorded TDLib update fixture maps to a `MessageReceived` that round-trips through contracts Jackson; native load works on Linux amd64 + macOS arm64; report `docs/spikes/CN-P0-01.md` | Not started |
+| CN-P0-02 (spike) | signal-cli JSON-RPC spike as a **separate process** (GPL isolation), receive envelope → `MessageReceived` | dev-messaging | CP-P0-08 for final mapping | Test starts signal-cli in JSON-RPC mode (container), reads a fixture envelope; `mvn dependency:tree` shows no signal-cli artifacts on the classpath; report `docs/spikes/CN-P0-02.md` | Not started |
+| CN-P0-03 (spike) | Home Assistant safety-reflex automations in `deploy/homeassistant/`: fire/CO egress unlock, leak valve shut-off, 45 s relock timer in HA, door-left-open escalation (no LLM, no orchestrator dependency) | dev-home-vision | — | `hass --script check_config` passes in the `homeassistant/home-assistant` container; a scripted scenario run in that container (template sensors toggled via REST) shows each automation firing and the relock after 45 s; report `docs/spikes/CN-P0-03.md` | Not started |
+
+## P0 gate criteria (architect signs `docs/plans/gate-P0.md`)
+
+1. **Golden canonical-hash tests pass** (design gate): V1–V7, SHA-256 sanity and negative vectors from contracts-spec §10 pass on Linux, macOS and Windows CI runners.
+2. `mvn -B verify` is green on the full reactor on the CI matrix (XQ-P0-01).
+3. A deliberately forbidden dependency fails the build (CP-P0-10 invoker ITs) and every ArchUnit rule rejects its negative fixture (CP-P0-11).
+4. All contracts types in contracts-spec §2–9 exist with the specified signatures; every invariant row has a test; every event subtype and `PluginManifest` round-trips through Jackson.
+5. Manifest JSON Schema accepts the valid samples and rejects the invalid ones (CP-P0-12).
+6. Storage-conformance harness smoke tests pass on SQLite and PostgreSQL (XQ-P0-03).
+7. ADR-001..005 are Accepted; any deviation found during implementation is recorded as an ADR amendment before the gate.
+8. Spike reports XQ-P0-05, XQ-P0-06, CN-P0-01..03 are filed (findings may be negative; they inform P3–P7 and do not fail the gate).
+9. dev-qa's `docs/plans/gate-P0-report.md` shows each criterion with the command, runner and result, and the architect has checked the tests actually ran (test counts, not just exit codes).
+
+## Open questions for the owner (block nothing in P0 unless noted)
+
+1. `call.screen` vs taint rule T1 (ADR-002 open question). Needed before P6.
+2. Add a `"v":1` member to the approval binding now? Must be decided **before CP-P0-07 starts**, because it changes vectors V4–V7.
+3. Secret-broker audit integration (broker's own log vs core-audit) — decide in P2 planning.
+4. JUnit major version: CLAUDE.md says JUnit 5; Spring Boot 4 manages JUnit 6. Proposed: JUnit Jupiter 5.x in plain modules, accept Boot-managed version in core-app/surfaces only if 5.x conflicts. Owner to confirm.

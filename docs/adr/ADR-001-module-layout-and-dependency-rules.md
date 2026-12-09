@@ -1,0 +1,168 @@
+# ADR-001: Module layout and dependency rules
+
+- Status: Accepted
+- Date: 2026-12-09
+- Owner: architect
+- Implements: dev-foundation (CP-P0-01, CP-P0-02, CP-P0-10, CP-P0-11)
+
+## Context
+
+BuddyAI is a Maven multi-module Java 25 project with a hard security boundary: `core/*` (orchestrator, policy, secret broker, memory, audit) must stay immutable at runtime and must never be reachable from generated code, connectors or edge agents. Spring Boot is allowed only in `core-app` and `surfaces/*`; everything else is plain Java plus the official MCP Java SDK. The rules have to be machine-checked, not reviewed by eye, because 15 engineers work in parallel.
+
+## Decision
+
+### 1. Coordinates and packages
+
+| Item | Value |
+|---|---|
+| groupId | `in.buddyai` |
+| Parent POM artifactId | `buddyai-parent` (root `pom.xml`) |
+| BOM artifactId | `buddyai-bom` (`bom/pom.xml`) |
+| Module artifactIds | `buddyai-<module>` |
+| Base package | `in.buddyai.assistant` |
+| Package per module | `in.buddyai.assistant.<module-name-without-buddyai-prefix, dashes removed or dotted>` (table below) |
+| JPMS module name | equal to the module's root package |
+
+### 2. Module tree (Maven reactor)
+
+```
+pom.xml                                   buddyai-parent
+bom/                                      buddyai-bom
+foundation/  (group pom: buddyai-foundation)
+  buddyai-common                          in.buddyai.assistant.common
+  buddyai-contracts                       in.buddyai.assistant.contracts
+  buddyai-plugin-api                      in.buddyai.assistant.plugin.api
+  buddyai-secret-client                   in.buddyai.assistant.secret.client
+spi/  (group pom: buddyai-spi)
+  buddyai-connector-spi                   in.buddyai.assistant.connector.spi
+  buddyai-connector-sdk-java              in.buddyai.assistant.connector.sdk
+  buddyai-connector-tck                   in.buddyai.assistant.connector.tck
+core/  (group pom: buddyai-core)
+  buddyai-core-audit                      in.buddyai.assistant.core.audit
+  buddyai-core-memory                     in.buddyai.assistant.core.memory
+  buddyai-core-security                   in.buddyai.assistant.core.security
+  buddyai-core-llm                        in.buddyai.assistant.core.llm
+  buddyai-core-mcp-host                   in.buddyai.assistant.core.mcphost
+  buddyai-core-capability-router          in.buddyai.assistant.core.capability
+  buddyai-core-orchestrator               in.buddyai.assistant.core.orchestrator
+  buddyai-core-skillbuilder               in.buddyai.assistant.core.skillbuilder
+  buddyai-core-app                        in.buddyai.assistant.core.app        (Spring Boot)
+broker/  (group pom: buddyai-broker)
+  buddyai-secret-broker                   in.buddyai.assistant.secret.broker
+surfaces/  (group pom: buddyai-surfaces)  (Spring Boot allowed)
+  buddyai-surface-web                     in.buddyai.assistant.surface.web
+  buddyai-surface-ntfy                    in.buddyai.assistant.surface.ntfy
+  buddyai-surface-telegram                in.buddyai.assistant.surface.telegram
+connectors/  (group pom: buddyai-connectors)
+  messaging/buddyai-connector-<name>      in.buddyai.assistant.connector.<name>
+  voice/buddyai-connector-voice           in.buddyai.assistant.connector.voice
+  home/buddyai-connector-<name>           in.buddyai.assistant.connector.<name>
+  llm/buddyai-connector-llm-<name>        in.buddyai.assistant.connector.llm.<name>
+edge/  (group pom: buddyai-edge)
+  buddyai-device-agent                    in.buddyai.assistant.edge.agent
+  buddyai-apple-pack                      in.buddyai.assistant.edge.apple
+mesh/  (group pom: buddyai-mesh-parent)
+  buddyai-mesh                            in.buddyai.assistant.mesh
+plugin-kit/  (group pom: buddyai-plugin-kit)
+  buddyai-plugin-template                 in.buddyai.assistant.plugin.template
+  buddyai-plugin-contract-tests           in.buddyai.assistant.plugin.contracttests
+  sandbox-image/                          (Dockerfile only, not a Java module)
+distribution/
+  buddyai-distribution                    (assembly, container images, no Java code)
+tests/  (group pom: buddyai-tests)
+  buddyai-storage-conformance             in.buddyai.assistant.tests.storage
+  buddyai-architecture-tests              in.buddyai.assistant.tests.arch
+  buddyai-redteam                         in.buddyai.assistant.tests.redteam
+  buddyai-e2e                             in.buddyai.assistant.tests.e2e
+mobile/                                   (NOT in the Maven reactor; Gradle / Xcode)
+```
+
+In P0 every Java module exists as an empty skeleton (POM + `module-info.java` where noted in the plan + one placeholder test) so `mvn verify` runs on the whole reactor.
+
+### 3. Allowed internal dependencies
+
+"→" means *may depend on*. Anything not listed is forbidden. Transitive reach does not grant permission: a module may only *use* types from modules listed in its own row.
+
+| Module | May depend on (internal) |
+|---|---|
+| buddyai-common | nothing internal |
+| buddyai-contracts | common |
+| buddyai-plugin-api | nothing internal |
+| buddyai-secret-client | common, contracts |
+| buddyai-connector-spi | common, contracts |
+| buddyai-connector-sdk-java | common, contracts, connector-spi, secret-client |
+| buddyai-connector-tck | common, contracts, connector-spi, connector-sdk-java (test scope libs allowed) |
+| core-audit | common, contracts |
+| core-memory | common, contracts, core-audit |
+| core-security | common, contracts, core-audit, core-memory (read-only API only) |
+| core-llm | common, contracts, core-security |
+| core-mcp-host | common, contracts, core-security, secret-client |
+| core-capability-router | common, contracts, connector-spi, core-security, core-mcp-host |
+| core-orchestrator | common, contracts, core-audit, core-memory, core-security, core-llm, core-mcp-host, core-capability-router |
+| core-skillbuilder | common, contracts, plugin-api, core-audit, core-security |
+| core-app | all core-*, surfaces/*, common, contracts, secret-client |
+| secret-broker | common, contracts, secret-client |
+| surfaces/* | common, contracts (ports live in contracts, see below) |
+| connectors/*, edge/*, mesh | common, contracts, connector-spi, connector-sdk-java, secret-client. Never `core/*`, never `broker/*`. |
+| plugin-kit/* | plugin-api (template); plugin-contract-tests may add connector-tck |
+| Generated plugins (runtime, JBang) | plugin-api only |
+| tests/* | anything |
+| distribution | anything (packaging only) |
+
+Orchestrator ports (`NotificationPort`, `ApprovalChannelPort`, `EventIngressPort`) are interfaces in `buddyai-contracts` package `in.buddyai.assistant.contracts.port`, so "surfaces → contracts + orchestrator ports" is satisfied by "surfaces → contracts". core-orchestrator implements `EventIngressPort` and consumes the two outbound ports; core-app wires the surface beans in.
+
+### 4. External dependency rules
+
+| Rule | Scope |
+|---|---|
+| `org.springframework*` banned | every module except core-app and surfaces/* |
+| `io.modelcontextprotocol.sdk:*` allowed | core-mcp-host, connector-sdk-java, connectors/*, edge/*, plugin-kit template runtime |
+| GPL/AGPL artifacts banned on the classpath (signal-cli, Piper fork run as processes) | all modules |
+| `commons-logging`, `log4j:log4j` (1.x) banned | all |
+| JUnit/AssertJ/ArchUnit/Testcontainers only in `test` scope | all except tests/*, connector-tck, plugin-contract-tests |
+| No `<version>` on dependencies in module POMs; versions come from `buddyai-bom` | all |
+
+### 5. Code-level rules (ArchUnit, in `tests/buddyai-architecture-tests`)
+
+1. Package dependency rules mirroring table 3 (layered by root package).
+2. No class outside `in.buddyai.assistant.core..` may access `in.buddyai.assistant.core..` (except core-app wiring and tests).
+3. Nothing in `in.buddyai.assistant.plugin.generated..` may access anything outside `in.buddyai.assistant.plugin.api..`, `java..` (minus `java.lang.reflect`, `java.lang.invoke`, `java.lang.ProcessBuilder`, `java.lang.Runtime`) — the full allowlist is owned by dev-skillbuilder and reviewed by architect in P7.
+4. `System.out` / `System.err` field access forbidden outside an allowlist: the JSON-RPC STDIO transport class in connector-sdk-java (stdout) and logging bootstrap (stderr).
+5. `System.getenv` forbidden outside `in.buddyai.assistant.core.app.config` and `in.buddyai.assistant.secret.broker.bootstrap` (secrets never come from env; only non-secret `BUDDYAI_*` config).
+6. `org.springframework..` not accessed outside core-app and surfaces.
+7. Records in `in.buddyai.assistant.contracts..` must be `final` records or enums or sealed interfaces; no public mutable fields; no setters.
+
+### 6. Enforcement
+
+- maven-enforcer-plugin in the parent: `requireJavaVersion [25,)`, `requireMavenVersion [3.9.9,)`, `dependencyConvergence`, `banDuplicatePomDependencyVersions`, global bans from table 4.
+- Each group POM (`foundation/pom.xml`, `core/pom.xml`, …) adds a `bannedDependencies` rule that bans every `in.buddyai:*` artifact not allowed for that group, with per-module overrides where table 3 is narrower than the group (e.g. core-audit).
+- `tests/buddyai-architecture-tests` depends on all Java modules and runs the ArchUnit rules over the whole classpath.
+- Both mechanisms have a negative fixture: a module/class that violates a rule must fail the build (run via maven-invoker-plugin for enforcer, a test asserting the rule fails on a fixture package for ArchUnit).
+
+## Consequences
+
+- A connector or generated plugin cannot compile against core types; a reviewer cannot wave a violation through.
+- Ports in contracts make contracts slightly larger but avoid a new `orchestrator-api` module and keep surfaces decoupled from core.
+- Group-level enforcer rules mean adding a module to the wrong folder fails fast; moving modules requires an ADR update.
+- `mobile/` outside the reactor means Android/iOS builds are separate CI jobs.
+
+## Alternatives considered
+
+- **JPMS alone for boundaries.** Rejected as the only mechanism: Spring Boot and test tooling still run partly on the classpath, and JPMS does not express "must not depend on". JPMS is still used for common, contracts, plugin-api.
+- **Separate `buddyai-orchestrator-api` module for ports.** Not in the approved layout; adds a module for three interfaces.
+- **ArchUnit rules duplicated per module.** Rejected: one whole-classpath test module is simpler and cannot be skipped by one team.
+- **Gradle.** Rejected: design mandates Maven.
+
+## Choices made (owner review)
+
+1. Ports placed in `buddyai-contracts` (`...contracts.port`) rather than in core-orchestrator.
+2. Surfaces are libraries assembled into the core-app process (single process in `lite`), not separate Spring Boot apps.
+3. ArchUnit rules live in a new test module `tests/buddyai-architecture-tests` (not listed in the design but under `tests/`).
+4. `mobile/` is outside the Maven reactor.
+5. `buddyai-plugin-api` depends on nothing internal (not even common) so generated plugins have the smallest possible surface.
+6. Spikes in P0 live under `spikes/<task-id>/`, outside the reactor, and are deleted or promoted by the owning TL afterwards.
+7. Build baseline: Maven 3.9.9+, maven-compiler `release 25`, UTF-8 sources, reproducible-build `project.build.outputTimestamp` set in the parent.
+8. Secret-broker → audit integration deferred (broker keeps its own append-only log in P2); see open question in P0-kickoff.
+9. JSON: Jackson 3 (`tools.jackson`) for databind; `buddyai-contracts` depends only on `jackson-annotations`. Nullability: JSpecify annotations.
+10. MCP: `io.modelcontextprotocol.sdk:mcp-bom` imported in `buddyai-bom`, pinned to the latest stable release at P0 start (dev-foundation records the exact version in the BOM).
+11. Spring Boot 4.0.x BOM is imported only in the core-app and surfaces group POMs, not in `buddyai-bom`'s global management, so plain modules cannot pick up Boot-managed versions by accident.
