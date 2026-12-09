@@ -21,6 +21,15 @@
   <!-- ADR-001 choice 11: the Spring Boot BOM is imported here (and in core-app) only. -->
   <dependencyManagement>
     <dependencies>
+      <!-- buddyai-bom is re-imported first so its versions win over Spring Boot's managed versions
+           (first import wins); otherwise Jackson, Flyway, jOOQ, JDBC drivers silently downgrade here. -->
+      <dependency>
+        <groupId>in.buddyai</groupId>
+        <artifactId>buddyai-bom</artifactId>
+        <version>${project.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
       <dependency>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-dependencies</artifactId>

@@ -7,8 +7,9 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
-# Allowed exception: Spring Boot BOM import in core-app and surfaces group POMs
-# (a <dependencyManagement> import whose version is ${spring-boot.version}).
+# Allowed exceptions: in <dependencyManagement>, a pom import of spring-boot-dependencies at
+# ${spring-boot.version}, or a re-import of buddyai-bom at ${project.version} (core-app and surfaces
+# re-import buddyai-bom before Spring Boot so buddyai-bom versions win).
 status=0
 while IFS= read -r pom; do
   out="$(python3 -I - "$pom" <<'PY'
@@ -43,7 +44,14 @@ for el, path in walk(root, []):
         and aid is not None and aid.text == "spring-boot-dependencies"
         and ver.text == "${spring-boot.version}"
     )
-    if imported_boot:
+    imported_own_bom = (
+        path[:2] == ["dependencyManagement", "dependencies"]
+        and typ is not None and typ.text == "pom"
+        and scope is not None and scope.text == "import"
+        and aid is not None and aid.text == "buddyai-bom"
+        and ver.text == "${project.version}"
+    )
+    if imported_boot or imported_own_bom:
         continue
     bad.append("%s:%s" % ("/".join(path[:-1]), aid.text if aid is not None else "?"))
 for b in bad:
