@@ -3,6 +3,7 @@ package in.buddyai.assistant.tests.storage;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import in.buddyai.assistant.core.storage.FlywayRunner;
 import org.flywaydb.core.Flyway;
 
 /** PostgreSQL 17 + pgvector fixture. Databases are created by {@link PostgresContainerHolder}. */
@@ -12,12 +13,19 @@ final class PostgresFixture implements StorageFixture {
   private final String user;
   private final String password;
   private final String migrationRoot;
+  private final boolean viaRunner;
 
   PostgresFixture(String url, String user, String password) {
-    this(url, user, password, "db/migration");
+    this(url, user, password, "conformance-fixtures/smoke");
   }
 
   PostgresFixture(String url, String user, String password, String migrationRoot) {
+    this(url, user, password, migrationRoot, false);
+  }
+
+  PostgresFixture(
+      String url, String user, String password, String migrationRoot, boolean viaRunner) {
+    this.viaRunner = viaRunner;
     this.url = url;
     this.user = user;
     this.password = password;
@@ -31,6 +39,14 @@ final class PostgresFixture implements StorageFixture {
 
   @Override
   public void migrate() {
+    if (viaRunner) {
+      org.postgresql.ds.PGSimpleDataSource ds = new org.postgresql.ds.PGSimpleDataSource();
+      ds.setUrl(url);
+      ds.setUser(user);
+      ds.setPassword(password);
+      new FlywayRunner(ds, FlywayRunner.Dialect.POSTGRESQL, "classpath:" + migrationRoot).migrate();
+      return;
+    }
     Flyway.configure()
         .dataSource(url, user, password)
         .locations("classpath:" + migrationRoot + "/postgresql")

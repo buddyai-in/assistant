@@ -58,7 +58,7 @@ final class SchemaModel {
       String sql = t[1] == null ? "" : t[1];
       boolean isVirtual = virtual.contains(name);
       boolean shadow = virtual.stream().anyMatch(v -> name.startsWith(v + "_"));
-      if (name.startsWith("sqlite_") || name.equals("flyway_schema_history") || shadow) {
+      if (name.startsWith("sqlite_") || name.equals("flyway_schema_history") || name.startsWith("flyway_history_") || shadow) {
         continue;
       }
       if (isVirtual && sql.toLowerCase(Locale.ROOT).contains("using fts5")) {
@@ -98,7 +98,7 @@ final class SchemaModel {
                     + "FROM pg_class cl JOIN pg_namespace n ON n.oid = cl.relnamespace "
                     + "JOIN pg_attribute a ON a.attrelid = cl.oid AND a.attnum > 0 AND NOT a.attisdropped "
                     + "WHERE n.nspname = 'public' AND cl.relkind = 'r' "
-                    + "AND cl.relname <> 'flyway_schema_history' ORDER BY 1, a.attnum")) {
+                    + "AND cl.relname <> 'flyway_schema_history' AND cl.relname NOT LIKE 'flyway\\_history\\_%' ORDER BY 1, a.attnum")) {
       while (rs.next()) {
         String table = rs.getString(1);
         String type = rs.getString(3);
@@ -126,7 +126,7 @@ final class SchemaModel {
                     + "FROM pg_index i JOIN pg_class t ON t.oid = i.indrelid "
                     + "JOIN pg_class ic ON ic.oid = i.indexrelid JOIN pg_am am ON am.oid = ic.relam "
                     + "JOIN pg_namespace n ON n.oid = t.relnamespace "
-                    + "WHERE n.nspname = 'public' AND t.relname <> 'flyway_schema_history'")) {
+                    + "WHERE n.nspname = 'public' AND t.relname <> 'flyway_schema_history' AND t.relname NOT LIKE 'flyway\\_history\\_%'")) {
       while (rs.next()) {
         if (rs.getBoolean(3) || !rs.getString(4).equals("btree")) {
           continue; // primary keys are compared as column flags; gin/hnsw pair with search kinds

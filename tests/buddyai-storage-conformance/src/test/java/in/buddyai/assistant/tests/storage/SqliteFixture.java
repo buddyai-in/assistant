@@ -10,6 +10,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Comparator;
 import java.util.stream.Stream;
+import in.buddyai.assistant.core.storage.FlywayRunner;
 import org.flywaydb.core.Flyway;
 import org.sqlite.SQLiteConfig;
 import org.sqlite.SQLiteDataSource;
@@ -24,13 +25,20 @@ final class SqliteFixture implements StorageFixture {
   private final SQLiteDataSource dataSource;
 
   private final String migrationRoot;
+  private final boolean viaRunner;
 
   SqliteFixture() throws IOException {
-    this("db/migration");
+    this("conformance-fixtures/smoke");
   }
 
   SqliteFixture(String migrationRoot) throws IOException {
+    this(migrationRoot, false);
+  }
+
+  /** {@code viaRunner}: migrate with the production FlywayRunner (root holds module folders). */
+  SqliteFixture(String migrationRoot, boolean viaRunner) throws IOException {
     this.migrationRoot = migrationRoot;
+    this.viaRunner = viaRunner;
     this.dir = Files.createTempDirectory("buddyai-conformance-");
     Path vecLibrary = VecLibrary.locate();
 
@@ -72,6 +80,10 @@ final class SqliteFixture implements StorageFixture {
 
   @Override
   public void migrate() {
+    if (viaRunner) {
+      new FlywayRunner(dataSource, FlywayRunner.Dialect.SQLITE, "classpath:" + migrationRoot).migrate();
+      return;
+    }
     Flyway.configure()
         .dataSource(dataSource)
         .locations("classpath:" + migrationRoot + "/sqlite")
