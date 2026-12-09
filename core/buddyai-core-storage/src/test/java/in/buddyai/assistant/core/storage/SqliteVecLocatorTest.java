@@ -1,4 +1,4 @@
-package in.buddyai.assistant.tests.storage;
+package in.buddyai.assistant.core.storage;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
