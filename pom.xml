@@ -186,7 +186,10 @@
                   <version>[3.9.9,)</version>
                 </requireMavenVersion>
                 <banDuplicatePomDependencyVersions/>
-                <dependencyConvergence/>
+                <dependencyConvergence>
+                  <!-- test scope is checked too: enforcer 3.7.0 excludes it by default -->
+                  <excludedScopes/>
+                </dependencyConvergence>
               </rules>
               <fail>true</fail>
             </configuration>
