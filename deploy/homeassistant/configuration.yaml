@@ -1,0 +1,12 @@
+# BuddyAI safety-reflex Home Assistant config (CN-P0-03 spike).
+# SAFETY_REFLEX (ADR-002): deterministic, no LLM, no BuddyAI dependency.
+# Real deployments replace the stand-in helpers in packages/safety_reflex.yaml
+# with the real device entities (see the ENTITY MAP at the top of that file).
+homeassistant:
+  name: BuddyAI Home
+  packages: !include_dir_named packages
+
+default_config:
+
+logger:
+  default: info

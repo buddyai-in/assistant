@@ -1,0 +1,41 @@
+# TEST-ONLY package (never deployed): jammed-lock simulation and notification recorder.
+input_boolean:
+  lock_jammed: {name: Lock jammed (test stub)}
+
+# Observability: record persistent_notification.create calls (REST cannot read them).
+counter:
+  notif_total: {name: notif_total}
+input_text:
+  notif_last: {name: notif_last}
+
+automation:
+  - id: stub_notif_recorder
+    alias: "STUB: record notifications"
+    mode: queued
+    triggers:
+      - trigger: event
+        event_type: call_service
+        event_data: {domain: persistent_notification, service: create}
+    actions:
+      - action: counter.increment
+        target: {entity_id: counter.notif_total}
+      - action: input_text.set_value
+        target: {entity_id: input_text.notif_last}
+        data: {value: "{{ trigger.event.data.service_data.notification_id }}"}
+
+  # When lock_jammed is on, a lock command (unlocked -> off) is reverted after 1 s.
+  - id: stub_jammed_lock
+    alias: "STUB: jammed lock reverts commands"
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: input_boolean.egress_door_unlocked
+        to: "off"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.lock_jammed
+        state: "on"
+    actions:
+      - delay: 1
+      - action: input_boolean.turn_on
+        target: {entity_id: input_boolean.egress_door_unlocked}
