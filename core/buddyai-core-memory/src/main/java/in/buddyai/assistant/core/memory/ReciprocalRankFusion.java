@@ -1,6 +1,7 @@
 package in.buddyai.assistant.core.memory;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -30,7 +31,7 @@ public final class ReciprocalRankFusion {
    */
   public static List<Fused> fuse(List<? extends List<String>> rankedArms) {
     Objects.requireNonNull(rankedArms, "rankedArms");
-    Map<String, Double> scores = new LinkedHashMap<>();
+    Map<String, List<Integer>> ranksById = new LinkedHashMap<>();
     for (List<String> arm : rankedArms) {
       Objects.requireNonNull(arm, "arm");
       Set<String> seen = new HashSet<>();
@@ -41,11 +42,21 @@ public final class ReciprocalRankFusion {
           continue;
         }
         rank++;
-        scores.merge(id, 1.0 / (K + rank), Double::sum);
+        ranksById.computeIfAbsent(id, x -> new ArrayList<>()).add(rank);
       }
     }
-    List<Fused> out = new ArrayList<>(scores.size());
-    scores.forEach((id, score) -> out.add(new Fused(id, score)));
+    List<Fused> out = new ArrayList<>(ranksById.size());
+    ranksById.forEach(
+        (id, ranks) -> {
+          // Fixed summation order (ranks ascending) so equal rank multisets give bit-identical
+          // scores and the id tie-break, not floating-point noise, decides the order.
+          Collections.sort(ranks);
+          double score = 0;
+          for (int r : ranks) {
+            score += 1.0 / (K + r);
+          }
+          out.add(new Fused(id, score));
+        });
     out.sort(Comparator.comparingDouble(Fused::score).reversed().thenComparing(Fused::id));
     return List.copyOf(out);
   }

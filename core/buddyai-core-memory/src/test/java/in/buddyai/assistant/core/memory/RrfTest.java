@@ -59,6 +59,33 @@ class RrfTest {
   }
 
   @Test
+  void equalRankMultisetsInDifferentArmPositionsTieExactlyAndBreakById() {
+    // Each id has ranks {1,2,3} in a different arm order; scores must be bit-identical.
+    var fused =
+        ReciprocalRankFusion.fuse(
+            List.of(List.of("c", "a", "b"), List.of("b", "c", "a"), List.of("a", "b", "c")));
+    assertEquals(List.of("a", "b", "c"), ids(fused));
+    assertEquals(fused.get(0).score(), fused.get(1).score());
+    assertEquals(fused.get(1).score(), fused.get(2).score());
+  }
+
+  @Test
+  void fourArmsWithEqualRankMultisetsAreBitIdenticalAndTieBreakById() {
+    // b: ranks (3,2,1,1), a: ranks (1,1,3,2): same multiset, different arm positions.
+    // Summed in arm order the doubles differ in the last bit (b higher), so a plain
+    // running sum would put b before a instead of the id tie-break.
+    var fused =
+        ReciprocalRankFusion.fuse(
+            List.of(
+                List.of("a", "f1", "b"),
+                List.of("a", "b"),
+                List.of("b", "f2", "a"),
+                List.of("b", "a")));
+    assertEquals(List.of("a", "b"), ids(fused).subList(0, 2));
+    assertEquals(fused.get(0).score(), fused.get(1).score());
+  }
+
+  @Test
   void emptyInputsGiveEmptyResult() {
     assertTrue(ReciprocalRankFusion.fuse(List.of()).isEmpty());
     assertTrue(ReciprocalRankFusion.fuse(List.of(List.of(), List.of())).isEmpty());
