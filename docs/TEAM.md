@@ -44,3 +44,7 @@ Teams run in parallel where the table allows; a phase starts only after the prev
 
 ## Plan file format (docs/plans/<team>-P<n>.md)
 | ID | Task | Owner | Depends on | Acceptance test | Status |
+
+## Build hygiene
+- Before merging into `main`, run `BUDDYAI_REQUIRE_POSTGRES=true mvn -B clean verify` (JDK 25). A plain `verify` can pass or fail on stale files left in `target/` (for example a deleted migration that Flyway still sees).
+- If Testcontainers cannot reach Docker from an agent's sandbox, the agent stops and reports it. Agents never disable the sandbox.
