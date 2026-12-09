@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # XQ-P0-07: download the pinned sqlite-vec release archive(s) into the test cache and verify them
-# against tests/buddyai-storage-conformance/sqlite-vec.sha256. Tests never download; run this once.
+# against core/buddyai-core-storage/src/main/resources/sqlite-vec.sha256. Tests never download; run this once.
 #
 # Usage: scripts/fetch-sqlite-vec.sh [--all]      (default: only this machine's platform)
 # Env:   BUDDYAI_SQLITE_VEC_CACHE  cache dir (default ~/.cache/buddyai-test/sqlite-vec/<version>)
@@ -8,7 +8,7 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-sums="$root/tests/buddyai-storage-conformance/sqlite-vec.sha256"
+sums="$root/core/buddyai-core-storage/src/main/resources/sqlite-vec.sha256"
 tag="$(sed -n 's/^# release-tag: *//p' "$sums" | head -1)"
 version="${tag#v}"
 base="${BUDDYAI_SQLITE_VEC_BASE_URL:-$(sed -n 's/^# origin: *//p' "$sums" | head -1)}"

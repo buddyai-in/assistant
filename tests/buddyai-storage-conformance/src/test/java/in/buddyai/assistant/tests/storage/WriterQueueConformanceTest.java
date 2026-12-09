@@ -277,4 +277,42 @@ abstract class WriterQueueConformanceTest {
     }
     assertThat(runs.get()).isEqualTo(200);
   }
+
+  @Test
+  void submitFromInsideAUnitIsRefused() {
+    assertThatThrownBy(() -> queue.submit(tx -> queue.submit(inner -> 1)))
+        .isInstanceOf(IllegalStateException.class);
+  }
+
+  @Test
+  void submitAsyncFromInsideAUnitIsRefused() {
+    assertThatThrownBy(() -> queue.submit(tx -> queue.submitAsync(Durability.NORMAL, inner -> 1)))
+        .isInstanceOf(IllegalStateException.class);
+  }
+
+  @Test
+  void closeFromInsideAUnitIsRefusedAndTheQueueSurvives() throws Exception {
+    assertThatThrownBy(
+            () ->
+                queue.submit(
+                    tx -> {
+                      queue.close();
+                      return null;
+                    }))
+        .isInstanceOf(IllegalStateException.class);
+    assertThat(queue.<Integer>submit(tx -> 5)).isEqualTo(5);
+  }
+
+  @Test
+  void aRefusedNestedSubmitRollsTheOuterUnitBack() throws Exception {
+    assertThatThrownBy(
+            () ->
+                queue.submit(
+                    tx -> {
+                      insert(tx.connection(), "outer", 1);
+                      return queue.submit(inner -> 1);
+                    }))
+        .isInstanceOf(IllegalStateException.class);
+    assertThat(count()).isZero();
+  }
 }

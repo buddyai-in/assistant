@@ -16,6 +16,16 @@ final class SqliteWriterQueue implements WriterQueue {
   private final LockdownSwitch lockdown;
   private final Connection connection;
   private final ThreadPoolExecutor executor;
+  private final ThreadLocal<Boolean> inUnit = new ThreadLocal<>();
+
+  /** A unit that submits or closes would deadlock (SQLite) or open a second transaction (PostgreSQL). */
+  private void refuseReentry() {
+    if (inUnit.get() != null) {
+      throw new IllegalStateException(
+          "Re-entrant WriterQueue use from inside a unit of work: do the work on the unit's Tx");
+    }
+  }
+
   private Durability current; // touched only by the writer thread
 
   SqliteWriterQueue(StorageRuntime runtime, LockdownSwitch lockdown) {
@@ -44,6 +54,7 @@ final class SqliteWriterQueue implements WriterQueue {
   public <T> CompletableFuture<T> submitAsync(Durability durability, UnitOfWork<T> unit) {
     Objects.requireNonNull(durability, "durability");
     Objects.requireNonNull(unit, "unit");
+    refuseReentry();
     CompletableFuture<T> result = new CompletableFuture<>();
     try {
       lockdown.requireOpen();
@@ -63,7 +74,13 @@ final class SqliteWriterQueue implements WriterQueue {
       setDurability(durability); // must precede BEGIN: the pragma is a no-op inside a transaction
       exec("BEGIN IMMEDIATE");
       began = true;
-      T value = unit.run(() -> connection);
+      inUnit.set(Boolean.TRUE);
+      T value;
+      try {
+        value = unit.run(() -> connection);
+      } finally {
+        inUnit.remove();
+      }
       exec("COMMIT");
       began = false;
       result.complete(value);
@@ -94,6 +111,7 @@ final class SqliteWriterQueue implements WriterQueue {
 
   @Override
   public void close() {
+    refuseReentry();
     executor.shutdown(); // queued units still run
     boolean interrupted = false;
     while (true) {

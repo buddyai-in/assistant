@@ -18,6 +18,16 @@ final class PassThroughWriterQueue implements WriterQueue {
   private final LockdownSwitch lockdown;
   private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
   private final Object monitor = new Object();
+  private final ThreadLocal<Boolean> inUnit = new ThreadLocal<>();
+
+  /** A unit that submits or closes would deadlock (SQLite) or open a second transaction (PostgreSQL). */
+  private void refuseReentry() {
+    if (inUnit.get() != null) {
+      throw new IllegalStateException(
+          "Re-entrant WriterQueue use from inside a unit of work: do the work on the unit's Tx");
+    }
+  }
+
   private int inFlight;
   private boolean closed;
 
@@ -48,6 +58,7 @@ final class PassThroughWriterQueue implements WriterQueue {
   public <T> CompletableFuture<T> submitAsync(Durability durability, UnitOfWork<T> unit) {
     Objects.requireNonNull(durability, "durability");
     Objects.requireNonNull(unit, "unit");
+    refuseReentry();
     CompletableFuture<T> result = new CompletableFuture<>();
     if (!enter()) {
       result.completeExceptionally(new StorageException("The writer queue is closed", null));
@@ -73,6 +84,7 @@ final class PassThroughWriterQueue implements WriterQueue {
   public <T> T submit(Durability durability, UnitOfWork<T> unit) {
     Objects.requireNonNull(durability, "durability");
     Objects.requireNonNull(unit, "unit");
+    refuseReentry();
     if (!enter()) {
       throw new StorageException("The writer queue is closed", null);
     }
@@ -100,7 +112,13 @@ final class PassThroughWriterQueue implements WriterQueue {
       try (Connection c = runtime.writeDataSource().getConnection()) {
         c.setAutoCommit(false);
         try {
-          T value = unit.run(() -> c);
+          inUnit.set(Boolean.TRUE);
+          T value;
+          try {
+            value = unit.run(() -> c);
+          } finally {
+            inUnit.remove();
+          }
           c.commit();
           result.complete(value);
         } catch (Throwable t) {
@@ -119,6 +137,7 @@ final class PassThroughWriterQueue implements WriterQueue {
 
   @Override
   public void close() {
+    refuseReentry();
     boolean interrupted = false;
     synchronized (monitor) {
       closed = true;

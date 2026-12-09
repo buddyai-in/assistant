@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Locale;
 import java.util.zip.GZIPInputStream;
 
@@ -26,23 +27,44 @@ public final class SqliteVecLocator {
   private SqliteVecLocator() {}
 
   /**
-   * Locates the library for this platform.
+   * Locates the library for this platform. The pinned checksums are the {@code sqlite-vec.sha256}
+   * resource of this module: a caller cannot supply its own, so it cannot obtain a
+   * {@link VerifiedVecLibrary} for any other library.
    *
-   * @param checksums the pinned {@code sqlite-vec.sha256} file
    * @param archiveDir the distribution (or cache) directory holding the fetched archives
    */
-  public static VerifiedVecLibrary locate(Path checksums, Path archiveDir) throws IOException {
+  public static VerifiedVecLibrary locate(Path archiveDir) throws IOException {
     String os = osName();
-    String key = os + "-" + archName();
     String libName = "vec0." + (os.equals("macos") ? "dylib" : os.equals("windows") ? "dll" : "so");
-    String archiveName = "sqlite-vec-" + VERSION + "-loadable-" + key + ".tar.gz";
-    return resolve(checksums, archiveDir, archiveName, libName);
+    return resolve(bundledChecksums(), archiveDir, platformArchiveName(), libName);
   }
 
-  /** Verifies {@code cacheDir/archiveName} against {@code checksums} and extracts {@code libName}. */
-  public static VerifiedVecLibrary resolve(Path checksums, Path cacheDir, String archiveName, String libName)
+  static String platformArchiveName() {
+    return "sqlite-vec-" + VERSION + "-loadable-" + osName() + "-" + archName() + ".tar.gz";
+  }
+
+  private static List<String> bundledChecksums() throws IOException {
+    try (InputStream in = SqliteVecLocator.class.getResourceAsStream("/sqlite-vec.sha256")) {
+      if (in == null) {
+        throw new IOException("Bundled sqlite-vec.sha256 is missing from the core-storage jar");
+      }
+      return List.of(new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\\R"));
+    }
+  }
+
+  /** Test seam (package-private): verifies against an explicit checksum file. */
+  static VerifiedVecLibrary resolve(Path checksums, Path cacheDir, String archiveName, String libName)
       throws IOException {
-    String expected = pinned(checksums, archiveName);
+    if (!Files.isRegularFile(checksums)) {
+      throw new IOException("Checksum file not found: " + checksums.toAbsolutePath());
+    }
+    return resolve(Files.readAllLines(checksums), cacheDir, archiveName, libName);
+  }
+
+  private static VerifiedVecLibrary resolve(
+      List<String> checksumLines, Path cacheDir, String archiveName, String libName)
+      throws IOException {
+    String expected = pinned(checksumLines, archiveName);
     Path archivePath = cacheDir.resolve(archiveName);
     if (!Files.isRegularFile(archivePath)) {
       throw new IOException(
@@ -75,11 +97,8 @@ public final class SqliteVecLocator {
     return new VerifiedVecLibrary(lib);
   }
 
-  private static String pinned(Path checksums, String archiveName) throws IOException {
-    if (!Files.isRegularFile(checksums)) {
-      throw new IOException("Checksum file not found: " + checksums.toAbsolutePath());
-    }
-    for (String line : Files.readAllLines(checksums)) {
+  private static String pinned(List<String> lines, String archiveName) throws IOException {
+    for (String line : lines) {
       String t = line.trim();
       if (t.isEmpty() || t.startsWith("#")) {
         continue;
@@ -89,7 +108,7 @@ public final class SqliteVecLocator {
         return parts[0].toLowerCase(Locale.ROOT);
       }
     }
-    throw new IOException("No pinned checksum for " + archiveName + " in " + checksums);
+    throw new IOException("No pinned checksum for " + archiveName);
   }
 
   private static String osName() {

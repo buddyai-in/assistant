@@ -119,4 +119,34 @@ class SqliteWriterQueueConformanceTest extends WriterQueueConformanceTest {
         .hasCauseInstanceOf(StorageLockedDownException.class);
     assertThat(count()).isZero();
   }
+
+  @Test
+  void unitsRunInSubmissionOrder() throws Exception {
+    java.util.List<Integer> order = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+    CountDownLatch gate = new CountDownLatch(1);
+    CompletableFuture<Void> blocker =
+        queue.submitAsync(
+            Durability.NORMAL,
+            tx -> {
+              gate.await(30, TimeUnit.SECONDS);
+              return null;
+            });
+    java.util.List<CompletableFuture<Void>> fs = new java.util.ArrayList<>();
+    for (int i = 0; i < 200; i++) {
+      int n = i;
+      fs.add(
+          queue.submitAsync(
+              n % 2 == 0 ? Durability.FULL : Durability.NORMAL,
+              tx -> {
+                order.add(n);
+                return null;
+              }));
+    }
+    gate.countDown();
+    blocker.get(30, TimeUnit.SECONDS);
+    for (CompletableFuture<Void> f : fs) {
+      f.get(30, TimeUnit.SECONDS);
+    }
+    assertThat(order).isEqualTo(java.util.stream.IntStream.range(0, 200).boxed().toList());
+  }
 }

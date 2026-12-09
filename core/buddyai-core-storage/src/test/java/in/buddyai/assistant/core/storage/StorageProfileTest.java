@@ -47,7 +47,7 @@ class StorageProfileTest {
   @Test
   void locatorReturnsVerifiedLibrary() throws Exception {
     // resolve() is the only public producer; its return type is the verified type, not Path
-    assertThat(SqliteVecLocator.class.getMethod("locate", Path.class, Path.class).getReturnType())
+    assertThat(SqliteVecLocator.class.getMethod("locate", Path.class).getReturnType())
         .isEqualTo(VerifiedVecLibrary.class);
   }
 

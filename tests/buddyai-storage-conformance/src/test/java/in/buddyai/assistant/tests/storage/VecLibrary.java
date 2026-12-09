@@ -26,7 +26,6 @@ final class VecLibrary {
                 "buddyai-test",
                 "sqlite-vec",
                 SqliteVecLocator.VERSION);
-    return SqliteVecLocator.locate(
-        Paths.get(System.getProperty("basedir", "."), "sqlite-vec.sha256"), cacheDir);
+    return SqliteVecLocator.locate(cacheDir);
   }
 }

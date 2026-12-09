@@ -34,6 +34,13 @@ public interface WriterQueue extends AutoCloseable {
   /**
    * Blocking form. Rethrows the unit's runtime exception as is; a checked one (for example
    * {@link java.sql.SQLException}) arrives as the cause of a {@link StorageException}.
+   *
+   * <p><b>Interruption:</b> if the waiting thread is interrupted this throws, but the unit may
+   * already be queued or running and can still commit. Do not retry blindly: use an idempotency key
+   * or check the outcome first, or the write may happen twice.
+   *
+   * <p>Must not be called from inside a unit of work ({@link IllegalStateException}); the same holds
+   * for {@link #submitAsync} and {@link #close()}.
    */
   default <T> T submit(Durability durability, UnitOfWork<T> unit) {
     try {

@@ -6,7 +6,7 @@ param([switch]$All)
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $PSScriptRoot
-$sums = Join-Path $root 'tests/buddyai-storage-conformance/sqlite-vec.sha256'
+$sums = Join-Path $root 'core/buddyai-core-storage/src/main/resources/sqlite-vec.sha256'
 $lines = Get-Content $sums
 $tag = ($lines | Where-Object { $_ -match '^# release-tag:\s*(.+)$' } | Select-Object -First 1) -replace '^# release-tag:\s*', ''
 $version = $tag.Trim().TrimStart('v')

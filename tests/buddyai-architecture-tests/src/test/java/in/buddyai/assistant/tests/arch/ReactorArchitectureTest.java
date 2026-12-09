@@ -35,4 +35,8 @@ class ReactorArchitectureTest {
 
   @ArchTest
   static final ArchRule rule7ContractsImmutable = ArchitectureRules.rule7ContractsImmutable(ArchitectureRules.BASE);
+
+  @ArchTest
+  static final ArchRule rule8LockdownReleaseOnlyFromAudit =
+      ArchitectureRules.rule8LockdownReleaseOnlyFromAudit(ArchitectureRules.BASE);
 }

@@ -38,4 +38,16 @@ class PgPoolSizingTest {
       assertThat(((HikariDataSource) rt.writeDataSource()).getMaximumPoolSize()).isEqualTo(4);
     }
   }
+
+  @Test
+  void serverErrorDetailIsNotLoggedOnEitherPool() throws Exception {
+    try (StorageRuntime rt =
+        DataSourceFactory.open(
+            new StorageProfile.PostgreSql(
+                container.createDatabase(), container.username(), container.password(), 2))) {
+      for (var ds : new HikariDataSource[] {(HikariDataSource) rt.writeDataSource(), (HikariDataSource) rt.readDataSource()}) {
+        assertThat(ds.getDataSourceProperties().getProperty("logServerErrorDetail")).isEqualTo("false");
+      }
+    }
+  }
 }

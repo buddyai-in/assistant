@@ -130,6 +130,7 @@ public final class DataSourceFactory {
     hc.setPassword(p.password());
     hc.setPoolName(readOnly ? "buddyai-pg-read" : "buddyai-pg-write");
     hc.setMaximumPoolSize(p.poolSize());
+    hc.addDataSourceProperty("logServerErrorDetail", "false"); // no row values in error messages
     hc.setMinimumIdle(1); // Pi-friendly: do not hold a whole pool of server connections open
     hc.setReadOnly(readOnly);
     if (readOnly) {
