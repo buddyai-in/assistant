@@ -48,7 +48,9 @@ class PostgresStorageConformanceTest extends AbstractStorageConformanceTest {
 
   @AfterEach
   void tearDown() throws Exception {
-    fixture.close();
+    if (fixture != null) {
+      fixture.close();
+    }
   }
 
   @Override

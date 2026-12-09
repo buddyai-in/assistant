@@ -36,6 +36,8 @@ final class SqliteVecLocator {
           "linux-aarch64", "ea03d39541e478fab5974253c461e1cb5d77742f69e40cf96e3fad5bc309a37c",
           "windows-x86_64", "51581189d52066b4dfc6631f6d7a3eab7dedc2260656ab09ca97ab3fb8165983");
 
+  private static Path resolved;
+
   private SqliteVecLocator() {}
 
   static synchronized Path locate() throws IOException {
@@ -51,31 +53,46 @@ final class SqliteVecLocator {
       throw new IOException("No pinned sqlite-vec build for " + key);
     }
     String libName = "vec0." + (os.equals("macos") ? "dylib" : os.equals("windows") ? "dll" : "so");
+    if (resolved != null) {
+      return resolved;
+    }
+    // Only the archive is cached; it is re-verified against the pinned SHA-256 on every JVM start
+    // and extracted into a fresh private temp dir, so a tampered cache can never be loaded.
     Path cacheDir =
         Paths.get(System.getProperty("user.home"), ".cache", "buddyai-test", "sqlite-vec", VERSION, key);
-    Path lib = cacheDir.resolve(libName);
-    if (Files.isRegularFile(lib)) {
-      return lib;
+    Path cachedArchive = cacheDir.resolve("sqlite-vec-" + VERSION + "-loadable-" + key + ".tar.gz");
+    byte[] archive = null;
+    if (Files.isRegularFile(cachedArchive)) {
+      archive = Files.readAllBytes(cachedArchive);
+      if (!sha256(archive).equals(expected)) {
+        archive = null; // stale or tampered: fetch again
+      }
     }
-
-    String url =
-        "https://github.com/asg017/sqlite-vec/releases/download/v"
-            + VERSION
-            + "/sqlite-vec-"
-            + VERSION
-            + "-loadable-"
-            + key
-            + ".tar.gz";
-    byte[] archive = download(url);
-    String actual = sha256(archive);
-    if (!actual.equals(expected)) {
-      throw new IOException("sqlite-vec archive checksum mismatch for " + key + ": " + actual);
+    if (archive == null) {
+      String url =
+          "https://github.com/asg017/sqlite-vec/releases/download/v"
+              + VERSION
+              + "/sqlite-vec-"
+              + VERSION
+              + "-loadable-"
+              + key
+              + ".tar.gz";
+      archive = download(url);
+      String actual = sha256(archive);
+      if (!actual.equals(expected)) {
+        throw new IOException("sqlite-vec archive checksum mismatch for " + key + ": " + actual);
+      }
+      Files.createDirectories(cacheDir);
+      Path tmp = Files.createTempFile(cacheDir, "archive", ".tmp");
+      Files.write(tmp, archive);
+      Files.move(tmp, cachedArchive, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
     }
-    byte[] content = extract(archive, libName);
-    Files.createDirectories(cacheDir);
-    Path tmp = Files.createTempFile(cacheDir, "vec0", ".tmp");
-    Files.write(tmp, content);
-    Files.move(tmp, lib, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+    Path libDir = Files.createTempDirectory("buddyai-sqlite-vec-");
+    Path lib = libDir.resolve(libName);
+    Files.write(lib, extract(archive, libName));
+    libDir.toFile().deleteOnExit(); // hooks run in reverse order: file first, then its dir
+    lib.toFile().deleteOnExit();
+    resolved = lib;
     return lib;
   }
 
@@ -93,10 +110,16 @@ final class SqliteVecLocator {
 
   private static byte[] download(String url) throws IOException {
     try (HttpClient client =
-        HttpClient.newBuilder().followRedirects(HttpClient.Redirect.ALWAYS).build()) {
+        HttpClient.newBuilder()
+            .followRedirects(HttpClient.Redirect.NORMAL)
+            .connectTimeout(java.time.Duration.ofSeconds(30))
+            .build()) {
       HttpResponse<byte[]> response =
           client.send(
-              HttpRequest.newBuilder(URI.create(url)).GET().build(),
+              HttpRequest.newBuilder(URI.create(url))
+                  .timeout(java.time.Duration.ofMinutes(3))
+                  .GET()
+                  .build(),
               HttpResponse.BodyHandlers.ofByteArray());
       if (response.statusCode() != 200) {
         throw new IOException("Download of " + url + " failed: HTTP " + response.statusCode());
