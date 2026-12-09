@@ -11,6 +11,32 @@
 
   <artifactId>buddyai-connector-spi</artifactId>
   <name>buddyai-connector-spi</name>
+
+  <!-- connector-spi-spec: the SPI compiles against common + contracts only (enforced by enforce-module-deps). -->
+  <dependencies>
+    <dependency>
+      <groupId>in.buddyai</groupId>
+      <artifactId>buddyai-common</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>in.buddyai</groupId>
+      <artifactId>buddyai-contracts</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.jspecify</groupId>
+      <artifactId>jspecify</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.networknt</groupId>
+      <artifactId>json-schema-validator</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.assertj</groupId>
+      <artifactId>assertj-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
   <build>
     <plugins>
       <plugin>

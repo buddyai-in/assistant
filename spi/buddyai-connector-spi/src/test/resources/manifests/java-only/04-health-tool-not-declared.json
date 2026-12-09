@@ -1,0 +1,71 @@
+{
+  "id": "buddyai-connector-voice",
+  "version": "1.2.3-rc.1+build.5",
+  "vendor": "BuddyAI",
+  "license": "Apache-2.0",
+  "platforms": [
+    "linux",
+    "macos"
+  ],
+  "capabilities": [
+    {
+      "id": "call.screen",
+      "tool": "screen_call",
+      "description": "Screens an incoming call",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "const": "screen"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object"
+      },
+      "tier": "TIER_2_EXTERNAL_OR_PHYSICAL",
+      "privacy": "NEVER_LOG"
+    },
+    {
+      "id": "device.status",
+      "tool": "status",
+      "description": "Reports status",
+      "inputSchema": {
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    }
+  ],
+  "requiredSecrets": [
+    {
+      "name": "api_key",
+      "description": "Provider API key"
+    }
+  ],
+  "requiredPermissions": [
+    "device.microphone",
+    "network.egress",
+    "telephony.media"
+  ],
+  "egressDomains": [
+    "*.example.com",
+    "api.example.org"
+  ],
+  "tosRisk": "gray",
+  "configSchema": {
+    "type": "object",
+    "properties": {
+      "region": {
+        "type": "string"
+      }
+    }
+  },
+  "healthCheck": {
+    "type": "tool",
+    "tool": "ghost_tool",
+    "intervalSeconds": 60,
+    "timeoutSeconds": 5
+  }
+}

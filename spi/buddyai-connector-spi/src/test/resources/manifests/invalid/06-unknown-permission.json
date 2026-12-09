@@ -1,0 +1,36 @@
+{
+  "id": "example-status",
+  "version": "1.0.0",
+  "vendor": "Example Vendor",
+  "license": "Apache-2.0",
+  "platforms": [
+    "any"
+  ],
+  "capabilities": [
+    {
+      "id": "device.status",
+      "tool": "status",
+      "description": "Reports device status",
+      "inputSchema": {
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    }
+  ],
+  "requiredSecrets": [],
+  "requiredPermissions": [
+    "network.everything"
+  ],
+  "egressDomains": [],
+  "tosRisk": "none",
+  "configSchema": {
+    "type": "object"
+  },
+  "healthCheck": {
+    "type": "none",
+    "intervalSeconds": 60,
+    "timeoutSeconds": 5
+  }
+}

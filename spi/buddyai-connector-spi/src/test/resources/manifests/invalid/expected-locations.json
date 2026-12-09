@@ -1,0 +1,16 @@
+{
+  "01-id-uppercase.json": "/id",
+  "02-version-not-semver.json": "/version",
+  "03-platform-any-plus-linux.json": "/platforms",
+  "04-approve-strong-capability.json": "/capabilities/0/id",
+  "05-bare-star-egress.json": "/egressDomains/0",
+  "06-unknown-permission.json": "/requiredPermissions/0",
+  "07-tos-risk-unknown.json": "/tosRisk",
+  "08-health-tool-without-tool.json": "/healthCheck",
+  "09-unknown-capability-id.json": "/capabilities/0/id",
+  "10-extra-property.json": "/",
+  "11-missing-license.json": "/",
+  "12-safety-reflex-tier.json": "/capabilities/0/tier",
+  "13-health-none-with-tool.json": "/healthCheck",
+  "14-secret-name-uppercase.json": "/requiredSecrets/0/name"
+}

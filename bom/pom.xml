@@ -31,6 +31,7 @@
     <sqlite-jdbc.version>3.55.0.0</sqlite-jdbc.version>
     <postgresql.version>42.7.15</postgresql.version>
     <hikaricp.version>7.1.0</hikaricp.version>
+    <json-schema-validator.version>3.0.9</json-schema-validator.version>
 
   </properties>
 
@@ -116,6 +117,11 @@
         <groupId>com.zaxxer</groupId>
         <artifactId>HikariCP</artifactId>
         <version>${hikaricp.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.networknt</groupId>
+        <artifactId>json-schema-validator</artifactId>
+        <version>${json-schema-validator.version}</version>
       </dependency>
 
       <!-- Internal modules (so module POMs never carry a version) -->
