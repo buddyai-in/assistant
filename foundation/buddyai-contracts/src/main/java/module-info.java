@@ -7,4 +7,6 @@ module in.buddyai.assistant.contracts {
   exports in.buddyai.assistant.contracts.trust;
   exports in.buddyai.assistant.contracts.risk;
   exports in.buddyai.assistant.contracts.capability;
+  exports in.buddyai.assistant.contracts.tool;
+  exports in.buddyai.assistant.contracts.plugin;
 }
