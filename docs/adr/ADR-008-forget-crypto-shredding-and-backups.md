@@ -67,9 +67,9 @@ Crypto-shredding destroys a subject's data key, but the wrapped key lives in the
 - **No Litestream** (Windows `SnapshotBackup`, tests): the same code path runs and is expected to succeed on the first try.
 - CP-P1-38 may change only the budget and backoff numbers without a new ruling. Any other change to this section goes to the architect.
 
-## Amendment 2 (proposed, pending architect): pinned Litestream version (CP-P1-04)
+## Amendment 2 (2026-12-10): pinned Litestream version
 
-Proposed by dev-foundation; not in force until the architect accepts.
+Accepted by the architect with conditions: (a) CP-P1-38 soak must pass on v0.5.20 before the P1 gate, or the pin rolls back to v0.5.19 (hash-file swap plus an edit here); (b) the pin is re-reviewed before Litestream leaves test-only use in P3.
 
 - Pinned release: **Litestream v0.5.20** (GitHub `benbjohnson/litestream`), archives for linux-x86_64, linux-arm64, darwin-x86_64 and darwin-arm64. No Windows build is pinned (section 3). This release fixes WAL reset continuity across checkpoints (#1616), which matters for the forget checkpoint (Amendment 1).
 - sha256 values live in `tests/buddyai-storage-conformance/litestream.sha256`, fetched by `scripts/fetch-litestream.sh`, checked again by `LitestreamLocator` (fails closed). The hashes were computed from our own download and equal the upstream `checksums.txt`.
