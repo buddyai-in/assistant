@@ -34,6 +34,10 @@ jobs:
           cache: maven
       - name: mvn verify
         run: mvn -B verify
+        env:
+          # Linux runners have Docker: PostgreSQL conformance must run there, never silently skip.
+          # macOS/Windows runners have no Docker and run the SQLite half only (XQ-P0-03).
+          BUDDYAI_REQUIRE_POSTGRES: ${{ startsWith(matrix.os, 'ubuntu') && 'true' || 'false' }}
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4
