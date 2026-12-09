@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Top bar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 8px 14px; box-sizing: border-box; width: 100%; background: linear-gradient(180deg, #0b2036, #061322); border: 1px solid #1b6fa3; border-radius: 6px; box-shadow: 0 0 18px rgba(56, 189, 248, 0.22), inset 0 0 20px rgba(56, 189, 248, 0.08); color: #e6f1f8; font-family: Inter, sans-serif">
+  <div style="display: flex; align-items: center; gap: 12px">
+    <div style="width: 46px; height: 46px; border-radius: 50%; border: 2px solid #38bdf8; box-shadow: 0 0 16px rgba(56, 189, 248, 0.7); background: #0a2238; display: flex; align-items: center; justify-content: center">
+      <svg width="26" height="26" viewBox="0 0 48 48" fill="none" stroke="#bae6fd" stroke-width="2.6" stroke-linejoin="round" aria-hidden="true"><path d="M24 4 L41 14 V34 L24 44 L7 34 V14 Z"></path><path d="M15 16 L24 26 L33 16 M24 26 V36"></path></svg>
+    </div>
+    <div>
+      <div style="font-family: Orbitron, sans-serif; font-size: 18px; font-weight: 800; letter-spacing: 3px; color: #e0f2fe; text-shadow: 0 0 10px rgba(56, 189, 248, 0.7)">Y.A.S.H.I.K.A</div>
+      <div style="font-family: Orbitron, sans-serif; font-size: 9px; letter-spacing: 3px; color: #67e8f9">COMMAND CENTER</div>
+    </div>
+    <div style="margin-left: 10px; padding-left: 14px; border-left: 1px solid #1b6fa3">
+      <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #8fb8cc">WEDNESDAY, DECEMBER 9, 2026</div>
+      <div style="font-family: Orbitron, sans-serif; font-size: 20px; color: #e0f2fe">09:42:17 AM</div>
+    </div>
+  </div>
+  <nav aria-label="Screens" style="display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 auto; justify-content: center">
+    <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="5">
+      <a href="{{ t.href }}" style="{{ t.style }}">{{ t.label }}</a>
+    </sc-for>
+  </nav>
+  <div style="display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 6px; border: 1px solid #1c6a4c; background: #071d17">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M8 12l3 3 5-6"></path></svg>
+    <div><div style="font-family: 'JetBrains Mono', monospace; font-size: 9px; color: #8fb8cc">SYSTEM STATUS</div><div style="font-family: Orbitron, sans-serif; font-size: 10px; letter-spacing: 1px; color: #34d399">ALL SYSTEMS OPERATIONAL</div></div>
+  </div>
+  <div style="display: flex; gap: 4px">
+    <button aria-label="Notifications, 3 unread" style="position: relative; width: 40px; height: 40px; border-radius: 6px; border: 1px solid #1b6fa3; background: #0a1a2c; color: #bae6fd; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4z"></path><path d="M10 20h4"></path></svg><span style="position: absolute; top: 2px; right: 2px; min-width: 15px; height: 15px; border-radius: 8px; background: #ef4444; color: #fff; font: 700 9px Inter, sans-serif; line-height: 15px">3</span></button>
+    <a href="Trust.dc.html" aria-label="Trust center" style="width: 40px; height: 40px; box-sizing: border-box; border-radius: 6px; border: 1px solid #1b6fa3; background: #0a1a2c; color: #bae6fd; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"></path><path d="M9 12l2 2 4-4"></path></svg></a>
+    
+  </div>
+  <div style="display: flex; align-items: center; gap: 10px">
+    
+    <div role="img" aria-label="Owner profile" style="width: 40px; height: 40px; border-radius: 50%; border: 2px solid #38bdf8; box-shadow: 0 0 10px rgba(56, 189, 248, 0.5); background: #0f2233; display: flex; align-items: center; justify-content: center; color: #bae6fd"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg></div>
+  </div>
+</header>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["command","core","voice","settings","trust"],"default":"command"},"$preview":{"width":1440,"height":66}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const active = this.props.active ?? 'command';
+    const base = 'display:flex;align-items:center;min-height:40px;padding:0 14px;border-radius:4px;font-family:Orbitron,sans-serif;font-size:10px;letter-spacing:2px;text-decoration:none;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);';
+    const on = base + 'color:#ffffff;background:linear-gradient(180deg,#1688c4,#0b4f78);box-shadow:0 0 16px rgba(56,189,248,0.6);';
+    const off = base + 'color:#a9d4e8;background:#0b1d31;';
+    const tabs = [
+      { id: 'command', label: 'COMMAND CENTER', href: 'Main.dc.html' },
+      { id: 'core', label: 'AI CORE', href: 'AICore.dc.html' },
+      { id: 'voice', label: 'AI VOICE', href: 'Voice.dc.html' },
+      { id: 'settings', label: 'SETTINGS', href: 'Settings.dc.html' },
+      { id: 'trust', label: 'TRUST', href: 'Trust.dc.html' }
+    ].map((t) => ({ ...t, style: t.id === active ? on : off }));
+    return { tabs };
+  }
+}
+</script>
+</body>
+</html>

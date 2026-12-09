@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Yashika on the watch</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap">
+<style>
+body{margin:0;background:#0f1922}
+.face{width:198px;height:242px;box-sizing:border-box;border-radius:44px;background:#000;border:6px solid #1c2a36;padding:14px 12px;display:flex;flex-direction:column;color:#e6f1f8;font-family:Inter,sans-serif}
+.cap{font-family:'JetBrains Mono',monospace;font-size:11px;color:#8fa7b8;text-align:center}
+.k{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:1px}
+.wb{flex:1 1 0;min-height:44px;border-radius:14px;font:600 12px Inter,sans-serif}
+</style>
+</helmet>
+<div style="width: 720px; height: 320px; box-sizing: border-box; padding: 24px; display: flex; gap: 36px; justify-content: center; background: #0f1922">
+  <div style="display: flex; flex-direction: column; gap: 10px; align-items: center">
+    <div class="face" style="align-items: center; gap: 4px; padding-top: 8px">
+      <dc-import name="Globe" size="116" hint-size="116px,128px"></dc-import>
+      <div style="font-family: Orbitron, sans-serif; font-size: 11px; letter-spacing: 2px; color: #67e8f9">LISTENING</div>
+      <button style="margin-top: 4px; min-height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid #f5b13d; background: #1d1709; color: #f5b13d; font: 600 13px Inter, sans-serif">2 need you</button>
+    </div>
+    <div class="cap">Core</div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 10px; align-items: center">
+    <div class="face" style="gap: 8px">
+      <div class="k" style="color: #f5b13d">FRONT DOOR · 09:43</div>
+      <div style="font-size: 15px; font-weight: 600; line-height: 1.25">Unknown person at the door</div>
+      <div style="height: 54px; border-radius: 10px; background: #0d1a24; border: 1px solid #1d4560; display: flex; align-items: center; justify-content: center; gap: 6px; color: #8fd8ea; font: 12px Inter, sans-serif"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="7" width="13" height="10" rx="2"></rect><path d="M16 11l5-3v8l-5-3"></path></svg>Live view</div>
+      <div style="display: flex; gap: 6px; margin-top: auto">
+        <button class="wb" style="border: none; background: #38bdf8; color: #04212a">Unlock once</button>
+        <button class="wb" style="border: 1px solid #2a3b48; background: #111a22; color: #e6f1f8">Ignore</button>
+      </div>
+    </div>
+    <div class="cap">Door alert</div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 10px; align-items: center">
+    <div class="face" style="gap: 8px">
+      <div class="k" style="color: #f5b13d">NEEDS YOU · 09:41</div>
+      <div style="font-size: 15px; font-weight: 600; line-height: 1.25">Send email to Priya</div>
+      <div style="font-size: 12px; line-height: 1.4; color: #b7cfdc">Approve on your iPhone with Face ID. Full text shown there.</div>
+      <div style="display: flex; gap: 6px; margin-top: auto">
+        <button class="wb" style="border: none; background: #38bdf8; color: #04212a">Open on iPhone</button>
+        <button class="wb" style="border: 1px solid #5a2630; background: #1a0d11; color: #ffb4bf">Decline</button>
+      </div>
+    </div>
+    <div class="cap">Approval</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":720,"height":320}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

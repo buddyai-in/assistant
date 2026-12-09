@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Yashika kitchen tablet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap">
+<style>
+body{margin:0;background:#020913}
+.panel{position:relative;background:linear-gradient(180deg,rgba(11,34,58,0.92),rgba(4,15,28,0.94));border:1px solid #1b6fa3;border-radius:6px;box-shadow:0 0 14px rgba(56,189,248,0.18),inset 0 0 18px rgba(56,189,248,0.07)}
+.panel::before,.panel::after{content:'';position:absolute;width:12px;height:12px;border-color:#67e8f9;border-style:solid}
+.panel::before{top:-1px;left:-1px;border-width:2px 0 0 2px}.panel::after{bottom:-1px;right:-1px;border-width:0 2px 2px 0}
+.lbl{font-family:'Orbitron',sans-serif;font-size:12px;font-weight:700;letter-spacing:2px;color:#e0f2fe;text-shadow:0 0 8px rgba(56,189,248,0.5)}
+.mono{font-family:'JetBrains Mono',monospace}
+.tile{display:flex;flex-direction:column;gap:6px;padding:16px;border-radius:6px;border:1px solid #1b6fa3;background:linear-gradient(180deg,#0b2036,#071526);box-shadow:inset 0 0 14px rgba(56,189,248,0.06);min-height:96px;box-sizing:border-box;color:#e6f1f8;text-align:left;font:inherit}
+.ev{display:flex;gap:14px;padding:10px 0;border-top:1px solid #13293a;font-size:16px}
+</style>
+</helmet>
+<div style="width: 1180px; height: 820px; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; gap: 18px; background-color: #020913; background-image: radial-gradient(circle at 50% 22%, rgba(14, 116, 180, 0.3), transparent 60%), linear-gradient(rgba(56, 189, 248, 0.045) 1px, transparent 1px), linear-gradient(90deg, rgba(56, 189, 248, 0.045) 1px, transparent 1px); background-size: 100% 100%, 36px 36px, 36px 36px; color: #e6f1f8; font-family: Inter, sans-serif">
+  <header style="display: flex; align-items: flex-end; justify-content: space-between">
+    <div>
+      <div style="font-family: Orbitron, sans-serif; font-size: 52px; color: #67e8f9; letter-spacing: 2px; line-height: 1">09:42</div>
+      <div class="mono" style="font-size: 15px; color: #b7cfdc; margin-top: 6px">Wednesday, Dec 9 · 24°C, clear</div>
+    </div>
+    <div class="mono" style="font-size: 13px; color: #8fa7b8; text-align: right">Shared screen<br>Personal messages hidden</div>
+  </header>
+
+  <div style="display: flex; gap: 18px; flex: 1 1 auto; min-height: 0">
+    <section style="flex: 0 0 500px; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 16px; border-radius: 16px; border: 1px solid #1f6f99; background: #06121e; box-shadow: inset 0 0 40px rgba(14, 165, 233, 0.12)">
+      <dc-import name="Globe" size="300" hint-size="300px,330px"></dc-import>
+      <dc-import name="VoiceCore" state="LISTENING" hint-size="100%,130px"></dc-import>
+    </section>
+
+    <div style="flex: 1 1 auto; display: flex; flex-direction: column; gap: 14px; min-width: 0">
+      <div style="display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: 6px; border: 1px solid #f5b13d; background: linear-gradient(180deg, #2a1d06, #140f05); box-shadow: 0 0 16px rgba(245, 177, 61, 0.3)">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#f5b13d" stroke-width="1.8" aria-hidden="true"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"></path><path d="M3 8l9 5 9-5M12 13v8"></path></svg>
+        <div><div style="font-size: 17px; font-weight: 600">Courier expected 14:00–16:00</div><div style="font-size: 13px; color: #e8d6b0">The door stays locked. You'll get an alert when someone arrives.</div></div>
+      </div>
+
+      <section class="panel" style="padding: 16px; display: flex; flex-direction: column; gap: 12px">
+        <span class="lbl">HOME</span>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+          <button class="tile" style="cursor: pointer"><span class="mono" style="font-size: 12px; color: #8fa7b8">FRONT DOOR</span><span style="font-size: 21px; font-weight: 600; color: #34d399">Locked</span></button>
+          <button class="tile" style="cursor: pointer"><span class="mono" style="font-size: 12px; color: #8fa7b8">CLIMATE</span><span style="font-size: 21px; font-weight: 600">22°C · eco</span></button>
+          <button class="tile" style="cursor: pointer"><span class="mono" style="font-size: 12px; color: #8fa7b8">LIGHTS</span><span style="font-size: 21px; font-weight: 600">2 on</span></button>
+          <div class="tile"><span class="mono" style="font-size: 12px; color: #8fa7b8">SMOKE · CO</span><span style="font-size: 21px; font-weight: 600; color: #34d399">Clear</span></div>
+          <div class="tile"><span class="mono" style="font-size: 12px; color: #8fa7b8">WATER LEAK</span><span style="font-size: 21px; font-weight: 600; color: #34d399">Dry</span></div>
+          <div class="tile"><span class="mono" style="font-size: 12px; color: #8fa7b8">CAMERAS</span><span style="font-size: 21px; font-weight: 600">2 online</span></div>
+        </div>
+      </section>
+
+      <section class="panel" style="padding: 16px; display: flex; flex-direction: column; gap: 2px">
+        <span class="lbl" style="margin-bottom: 6px">FAMILY TODAY</span>
+        <div class="ev"><span class="mono" style="color: #67e8f9; min-width: 56px">08:30</span><span>School drop-off</span></div>
+        <div class="ev"><span class="mono" style="color: #67e8f9; min-width: 56px">13:00</span><span>Grocery delivery window</span></div>
+        <div class="ev"><span class="mono" style="color: #67e8f9; min-width: 56px">18:30</span><span>Dinner with grandparents</span></div>
+      </section>
+
+      <div style="display: flex; gap: 12px; margin-top: auto">
+        <button style="flex: 1 1 auto; min-height: 52px; border-radius: 28px; border: 1px solid #38bdf8; background: linear-gradient(180deg, #0f3556, #0a2238); color: #e6f1f8; font: 600 16px Orbitron, sans-serif; letter-spacing: 2px; box-shadow: 0 0 16px rgba(56, 189, 248, 0.4); cursor: pointer">TALK TO YASHIKA</button>
+        <button style="flex: 0 0 auto; min-height: 52px; padding: 0 20px; border-radius: 6px; border: 1px solid #f87171; background: linear-gradient(180deg, #dc2626, #991b1b); box-shadow: 0 0 16px rgba(239, 68, 68, 0.6); color: #fff; font: 700 14px Orbitron, sans-serif; letter-spacing: 1px; cursor: pointer">STOP</button>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1180,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

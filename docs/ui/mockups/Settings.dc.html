@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Yashika settings integrations</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap">
+<style>
+body{margin:0;background:#020913}
+.p{position:relative;background:linear-gradient(180deg,rgba(11,34,58,0.92),rgba(4,15,28,0.94));border:1px solid #1b6fa3;border-radius:6px;box-shadow:0 0 14px rgba(56,189,248,0.18),inset 0 0 18px rgba(56,189,248,0.07);padding:14px;display:flex;flex-direction:column;gap:10px}
+.p::before,.p::after{content:'';position:absolute;width:12px;height:12px;border-color:#67e8f9;border-style:solid}
+.p::before{top:-1px;left:-1px;border-width:2px 0 0 2px}.p::after{bottom:-1px;right:-1px;border-width:0 2px 2px 0}
+.m{font-family:'JetBrains Mono',monospace}
+.s{font-size:12px;color:#8fa7b8;line-height:1.45}
+.tab{min-height:40px;padding:0 16px;border-radius:4px;border:none;background:#0b1d31;color:#a9d4e8;font:600 11px Orbitron,sans-serif;letter-spacing:1px;cursor:pointer;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}
+.on{background:linear-gradient(180deg,#1688c4,#0b4f78);color:#fff;box-shadow:0 0 14px rgba(56,189,248,0.6)}
+.btn{min-height:36px;padding:0 14px;border-radius:5px;border:1px solid #1b6fa3;background:#0b2a45;color:#e0f2fe;font:600 13px Inter,sans-serif;cursor:pointer}
+.go{border-color:#38bdf8;background:linear-gradient(180deg,#1688c4,#0b4f78);box-shadow:0 0 10px rgba(56,189,248,0.45)}
+.st{font-family:'JetBrains Mono',monospace;font-size:11px;padding:3px 8px;border-radius:6px}
+.c{background:linear-gradient(180deg,#0b2036,#071526);border:1px solid #1b6fa3;border-radius:6px;padding:14px;display:flex;gap:12px;align-items:flex-start;box-shadow:0 0 12px rgba(56,189,248,0.12),inset 0 0 14px rgba(56,189,248,0.06)}
+.ic{flex:0 0 40px;height:40px;border-radius:8px;background:#0a2238;border:1px solid #38bdf8;box-shadow:0 0 10px rgba(56,189,248,0.4);display:flex;align-items:center;justify-content:center;font:700 14px Orbitron,sans-serif;color:#bae6fd}
+</style>
+</helmet>
+<div style="min-height: 1000px; box-sizing: border-box; padding: 14px; display: flex; flex-direction: column; gap: 12px; background-color: #020913; background-image: radial-gradient(circle at 50% 30%, rgba(14, 116, 180, 0.24), transparent 60%), linear-gradient(rgba(56, 189, 248, 0.045) 1px, transparent 1px), linear-gradient(90deg, rgba(56, 189, 248, 0.045) 1px, transparent 1px); background-size: 100% 100%, 36px 36px, 36px 36px; color: #e6f1f8; font-family: Inter, sans-serif">
+  <dc-import name="TopBar" active="settings" hint-size="100%,70px"></dc-import>
+
+  <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+    <button class="tab">Workspace</button><button class="tab on">Connections</button><button class="tab">Assistant</button><button class="tab">Household</button><button class="tab">Help &amp; data</button><button class="tab">Developer</button>
+    <span style="flex: 1 1 auto"></span>
+    <label class="s" style="display: flex; align-items: center; gap: 8px">View<select style="height: 40px; border-radius: 9px; border: 1px solid #1d4560; background: #08131d; color: #e6f1f8; font: 13px Inter, sans-serif; padding: 0 8px"><option>Simple</option><option>Power</option></select></label>
+  </div>
+  <div style="display: flex; flex-wrap: wrap; gap: 8px">
+    <button class="tab on">Integrations</button><button class="tab">Plugins</button><button class="tab">MCP servers</button><button class="tab">Devices</button>
+  </div>
+
+  <div style="display: flex; flex-wrap: wrap; gap: 12px">
+    <div class="p" style="flex: 1 1 200px"><span class="s">Connected</span><span style="font: 700 28px Orbitron, sans-serif">6</span></div>
+    <div class="p" style="flex: 1 1 200px"><span class="s">Available</span><span style="font: 700 28px Orbitron, sans-serif">5</span></div>
+    <div class="p" style="flex: 1 1 260px"><span class="s">Credentials</span><span style="color: #34d399; font-weight: 600">In the secret broker on your home server</span><span class="s">Encrypted, never shown to the AI</span></div>
+    <div class="p" style="flex: 2 1 320px"><div style="display: flex; justify-content: space-between"><span class="s">Setup progress</span><span class="m">55%</span></div><div style="height: 8px; border-radius: 4px; background: #13293a; overflow: hidden"><div style="width: 55%; height: 100%; background: #22d3ee"></div></div><span class="s">6 of 11 connected</span></div>
+  </div>
+
+  <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+    <button class="tab on">All (11)</button><button class="tab">Messaging (6)</button><button class="tab">Home (3)</button><button class="tab">Productivity (2)</button>
+    <span style="flex: 1 1 auto"></span>
+    <label for="isearch" style="position: absolute; left: -9999px">Search integrations</label>
+    <input id="isearch" placeholder="Search integrations…" style="height: 40px; width: 260px; box-sizing: border-box; padding: 0 12px; border-radius: 9px; border: 1px solid #1d4560; background: #08131d; color: #e6f1f8; font: 13px Inter, sans-serif">
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+    <div class="c"><div class="ic">@</div><div style="flex: 1 1 auto; display: flex; flex-direction: column; gap: 4px"><div style="display: flex; justify-content: space-between"><b>Email (IMAP/SMTP)</b><span class="st" style="color: #34d399; background: #0b1f18">Connected</span></div><span class="s">Read, draft and send. Sending always asks you.</span><span class="s">Synced 2 min ago</span><button class="btn" style="align-self: flex-start">Manage</button></div></div>
+    <div class="c"><div class="ic">G</div><div style="flex: 1 1 auto; display: flex; flex-direction: column; gap: 4px"><div style="display: flex; justify-content: space-between"><b>Google Calendar</b><span class="st" style="color: #34d399; background: #0b1f18">Connected</span></div><span class="s">Events, invites and free time.</span><span class="s">Synced 5 min ago</span><button class="btn" style="align-self: flex-start">Manage</button></div></div>
+    <div class="c"><div class="ic">T</div><div style="flex: 1 1 auto; display: flex; flex-direction: column; gap: 4px"><div style="display: flex; justify-content: space-between"><b>Telegram</b><span class="st" style="color: #34d399; background: #0b1f18">Connected</span></div><span class="s">Your own account, read and reply.</span><span class="s">Synced just now</span><button class="btn" style="align-self: flex-start">Manage</button></div></div>
+    <div class="c"><div class="ic">S</div><div style="flex: 1 1 auto; display: flex; flex-direction: column; gap: 4px"><div style="display: flex; justify-content: space-between"><b>Signal</b><span class="st" style="color: #34d399; background: #0b1f18">Connected</span></div><span class="s">Linked device, read and reply.</span><span class="s">Synced 1 min ago</span><button class="btn" style="align-self: flex-start">Manage</button></div></div>
+    <div class="c" style="border-color: #5c4614"><div class="ic">W</div><div style="flex: 1 1 auto; display: flex; flex-direction: column; gap: 4px"><div style="display: flex; justify-content: space-between"><b>WhatsApp</b><span class="st" style="color: #f5b13d; background: #1d1709">Assisted</span></div><span class="s">Yashika drafts; you tap Send in WhatsApp. No unofficial automation.</span><button class="btn" style="align-self: flex-start">Manage</button></div></div>
+    <div class="c"><div class="ic">H</div><div style="flex: 1 1 auto; display: flex; flex-direction: column; gap: 4px"><div style="display: flex; justify-content: space-between"><b>Home Assistant</b><span class="st" style="color: #34d399; background: #0b1f18">Connected</span></div><span class="s">Locks, lights, climate, sensors. Locks need Face ID.</span><span class="s">Live</span><button class="btn" style="align-self: flex-start">Manage</button></div></div>
+    <div class="c"><div class="ic">F</div><div style="flex: 1 1 auto; display: flex; flex-direction: column; gap: 4px"><div style="display: flex; justify-content: space-between"><b>Frigate cameras</b><span class="st" style="color: #8fa7b8; background: #111c26">Not connected</span></div><span class="s">Person detection at the door. Video stays home.</span><button class="btn go" style="align-self: flex-start">Connect</button></div></div>
+    <div class="c"><div class="ic">i</div><div style="flex: 1 1 auto; display: flex; flex-direction: column; gap: 4px"><div style="display: flex; justify-content: space-between"><b>iMessage &amp; SMS</b><span class="st" style="color: #8fa7b8; background: #111c26">Needs a Mac</span></div><span class="s">Through the Apple pack on an always-on Mac.</span><button class="btn go" style="align-self: flex-start">Set up</button></div></div>
+    <div class="c"><div class="ic">M</div><div style="flex: 1 1 auto; display: flex; flex-direction: column; gap: 4px"><div style="display: flex; justify-content: space-between"><b>Matrix</b><span class="st" style="color: #8fa7b8; background: #111c26">Not connected</span></div><span class="s">Open chat network and bridges.</span><button class="btn go" style="align-self: flex-start">Connect</button></div></div>
+  </div>
+
+  <div class="p" style="flex-direction: row; flex-wrap: wrap; align-items: center; gap: 14px">
+    <div class="ic">DB</div>
+    <div style="flex: 1 1 300px"><b>Storage</b><div class="s">SQLite (lite profile) · ~/.buddyai/buddyai.db · backed up continuously</div></div>
+    <span class="st" style="color: #34d399; background: #0b1f18">Healthy</span>
+    <button class="btn">Move to PostgreSQL</button>
+  </div>
+
+  <dc-import name="BottomBar" hint-size="100%,70px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

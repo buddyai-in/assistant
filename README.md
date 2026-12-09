@@ -81,6 +81,7 @@ Most modules are still empty skeletons with a placeholder test. Dependency rules
 - [`docs/spikes/`](docs/spikes/): findings from the P0 prototypes (telephony, plugin sandbox, Telegram, Signal, Home Assistant)
 - [`docs/TEAM.md`](docs/TEAM.md): how the project is built by a team of Claude Code agents
 - [`CLAUDE.md`](CLAUDE.md): rules every contributor, human or agent, follows
+- [`docs/ui/`](docs/ui/): UI mockups for desktop, phone, watch and tablet ([live canvas](https://claude.ai/artifact/EmxLTXAWLxd5zm7EjA7psN)) and the UI direction
 
 ## Roadmap
 

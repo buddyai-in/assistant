@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Yashika trust center</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap">
+<style>
+body{margin:0;background:#020913}
+.p{position:relative;background:linear-gradient(180deg,rgba(11,34,58,0.92),rgba(4,15,28,0.94));border:1px solid #1b6fa3;border-radius:6px;box-shadow:0 0 14px rgba(56,189,248,0.18),inset 0 0 18px rgba(56,189,248,0.07);padding:16px;display:flex;flex-direction:column;gap:10px}
+.p::before,.p::after{content:'';position:absolute;width:12px;height:12px;border-color:#67e8f9;border-style:solid}
+.p::before{top:-1px;left:-1px;border-width:2px 0 0 2px}.p::after{bottom:-1px;right:-1px;border-width:0 2px 2px 0}
+.h{display:flex;justify-content:space-between;align-items:center;font-family:'Orbitron',sans-serif;font-size:12px;font-weight:700;letter-spacing:2px;color:#e0f2fe;padding-bottom:8px;border-bottom:1px solid #123f5f}
+.m{font-family:'JetBrains Mono',monospace}
+.s{font-size:12px;color:#8fa7b8;line-height:1.45}
+.btn{min-height:36px;padding:0 14px;border-radius:5px;border:1px solid #1b6fa3;background:#0b2a45;color:#e0f2fe;font:600 12px Inter,sans-serif;cursor:pointer}
+.bad{border-color:#b91c1c;background:#2a0b10;color:#fca5a5}
+.r{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #13293a;font-size:13px}
+.tier{border:1px solid #1b6fa3;border-radius:6px;padding:12px;display:flex;flex-direction:column;gap:4px;background:linear-gradient(180deg,#0b2036,#071526);box-shadow:inset 0 0 14px rgba(56,189,248,0.06)}
+</style>
+</helmet>
+<div style="min-height: 1000px; box-sizing: border-box; padding: 14px; display: flex; flex-direction: column; gap: 12px; background-color: #020913; background-image: radial-gradient(circle at 50% 30%, rgba(14, 116, 180, 0.24), transparent 60%), linear-gradient(rgba(56, 189, 248, 0.045) 1px, transparent 1px), linear-gradient(90deg, rgba(56, 189, 248, 0.045) 1px, transparent 1px); background-size: 100% 100%, 36px 36px, 36px 36px; color: #e6f1f8; font-family: Inter, sans-serif">
+  <dc-import name="TopBar" active="trust" hint-size="100%,70px"></dc-import>
+
+  <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start">
+    <div style="flex: 1 1 380px; display: flex; flex-direction: column; gap: 12px">
+      <section class="p">
+        <div class="h">WHAT YASHIKA MAY DO</div>
+        <div class="tier"><div style="display: flex; justify-content: space-between"><b>Read and look up</b><span class="m" style="font-size: 12px; color: #34d399">Runs on its own</span></div><span class="s">Calendar, messages, sensors, search, files you allowed.</span></div>
+        <div class="tier"><div style="display: flex; justify-content: space-between"><b>Reversible changes</b><span class="m" style="font-size: 12px; color: #34d399">Runs on its own · undo</span></div><span class="s">Drafts, reminders, lights, heating. Switch off “Auto-run safe actions” to approve these too.</span></div>
+        <div class="tier" style="border-color: #f5b13d"><div style="display: flex; justify-content: space-between"><b>Outside or physical actions</b><span class="m" style="font-size: 12px; color: #f5b13d">Always asks</span></div><span class="s">Sending messages, calls, posting, unlocking doors, running commands, installing plugins. Needs Face ID or your passkey. This can't be turned off.</span></div>
+      </section>
+      <section class="p">
+        <div class="h">STANDING APPROVALS <span class="m" style="letter-spacing: 0; font-size: 11px">3 active</span></div>
+        <div class="r" style="border-top: none"><span><b>Dog walker door access</b><br><span class="s">Tue and Thu 14:00–15:00 · ends Friday</span></span><button class="btn bad">Revoke</button></div>
+        <div class="r"><span><b>“Driving” auto-reply</b><br><span class="s">Fixed text · family only · 7 days</span></span><button class="btn bad">Revoke</button></div>
+        <div class="r"><span><b>Weekly report to manager</b><br><span class="s">Mondays 09:00 · same recipient</span></span><button class="btn bad">Revoke</button></div>
+      </section>
+    </div>
+
+    <section class="p" style="flex: 2 1 560px">
+      <div class="h">ACTIVITY LOG <span class="m" style="letter-spacing: 0; font-size: 11px; color: #34d399">● Chain verified · last checkpoint 03:00 on MacBook</span></div>
+      <div style="display: grid; grid-template-columns: 70px minmax(0, 1fr) 120px 90px; gap: 0; font-size: 13px">
+        <div class="m s" style="padding: 8px 0">TIME</div><div class="m s" style="padding: 8px 0">ACTION</div><div class="m s" style="padding: 8px 0">RESULT</div><div class="m s" style="padding: 8px 0"></div>
+        <div class="m" style="padding: 10px 0; border-top: 1px solid #13293a">09:41</div><div style="padding: 10px 0; border-top: 1px solid #13293a">Saved email draft to Priya</div><div style="padding: 10px 0; border-top: 1px solid #13293a; color: #f5b13d">Waiting for you</div><div style="padding: 6px 0; border-top: 1px solid #13293a"><button class="btn">Open</button></div>
+        <div class="m" style="padding: 10px 0; border-top: 1px solid #13293a">09:12</div><div style="padding: 10px 0; border-top: 1px solid #13293a">Turned off kitchen lights</div><div style="padding: 10px 0; border-top: 1px solid #13293a; color: #34d399">Done</div><div style="padding: 6px 0; border-top: 1px solid #13293a"><button class="btn">Undo</button></div>
+        <div class="m" style="padding: 10px 0; border-top: 1px solid #13293a">08:12</div><div style="padding: 10px 0; border-top: 1px solid #13293a">Blocked a reply containing a one-time code (unknown sender asked)</div><div style="padding: 10px 0; border-top: 1px solid #13293a; color: #ffb4bf">Blocked</div><div style="padding: 6px 0; border-top: 1px solid #13293a"><button class="btn">Details</button></div>
+        <div class="m" style="padding: 10px 0; border-top: 1px solid #13293a">07:30</div><div style="padding: 10px 0; border-top: 1px solid #13293a">Sent morning brief to your phone</div><div style="padding: 10px 0; border-top: 1px solid #13293a; color: #34d399">Done</div><div style="padding: 6px 0; border-top: 1px solid #13293a"></div>
+        <div class="m" style="padding: 10px 0; border-top: 1px solid #13293a">Yesterday</div><div style="padding: 10px 0; border-top: 1px solid #13293a">Sent Signal message to Rahul · approved with Face ID</div><div style="padding: 10px 0; border-top: 1px solid #13293a; color: #34d399">Sent</div><div style="padding: 6px 0; border-top: 1px solid #13293a"></div>
+      </div>
+      <div style="display: flex; gap: 8px"><button class="btn">Export log</button><button class="btn">Verify now</button></div>
+    </section>
+  </div>
+
+  <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start">
+    <section class="p" style="flex: 2 1 560px">
+      <div class="h">WHAT YASHIKA KNOWS ABOUT YOU <span class="m" style="letter-spacing: 0; font-size: 11px">1,248 facts</span></div>
+      <div class="r" style="border-top: none"><span><b>Priya is a colleague</b><br><span class="s">You told me · Nov 28</span></span><button class="btn">Edit</button></div>
+      <div class="r"><span><b>Dentist is Dr. Rao, Friday 11:00</b><br><span class="s" style="color: #f5b13d">From an email · not confirmed by you</span></span><span style="display: flex; gap: 6px"><button class="btn">Confirm</button><button class="btn bad">Forget</button></span></div>
+      <div class="r"><span><b>No meetings before 10:00</b><br><span class="s">Preference · you told me</span></span><button class="btn">Edit</button></div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap"><button class="btn">Search memory</button><button class="btn bad">Forget everything about a person…</button></div>
+    </section>
+    <section class="p" style="flex: 1 1 380px">
+      <div class="h">DEVICES &amp; PASSKEYS</div>
+      <div class="r" style="border-top: none"><span><b>iPhone</b><br><span class="s">Passkey · approves high-impact actions</span></span><button class="btn bad">Revoke</button></div>
+      <div class="r"><span><b>MacBook</b><br><span class="s">Passkey · device agent</span></span><button class="btn bad">Revoke</button></div>
+      <div class="r"><span><b>Recovery codes</b><br><span class="s">Printed Dec 9 · 10 left</span></span><button class="btn">Regenerate</button></div>
+      <div class="h" style="margin-top: 4px">PLUGINS</div>
+      <div class="r" style="border-top: none"><span><b>Electricity bill tracker</b><br><span class="s m">Built by Yashika · hash pinned · 1 website</span></span><button class="btn">Review</button></div>
+    </section>
+  </div>
+
+  <dc-import name="BottomBar" hint-size="100%,70px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

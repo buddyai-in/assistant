@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Yashika command center</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap">
+<style>
+body{margin:0;background:#020913}
+a{color:#67e8f9}a:hover{color:#a5f3fc}
+.p{position:relative;background:linear-gradient(180deg,rgba(11,34,58,0.92),rgba(4,15,28,0.94));border:1px solid #1b6fa3;border-radius:6px;box-shadow:0 0 14px rgba(56,189,248,0.18),inset 0 0 18px rgba(56,189,248,0.07);padding:10px 12px;display:flex;flex-direction:column;gap:7px}
+.p::before,.p::after{content:'';position:absolute;width:12px;height:12px;border-color:#67e8f9;border-style:solid}
+.p::before{top:-1px;left:-1px;border-width:2px 0 0 2px}.p::after{bottom:-1px;right:-1px;border-width:0 2px 2px 0}
+.hd{display:flex;align-items:center;gap:7px;font-family:'Orbitron',sans-serif;font-size:11px;font-weight:700;letter-spacing:1.5px;color:#e0f2fe;padding-bottom:6px;border-bottom:1px solid #123f5f}
+.hd .x{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:400;letter-spacing:0}
+.rw{display:flex;align-items:center;gap:8px;font-size:12px;color:#d6ecf6;min-height:22px}
+.rw .v{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:11px;color:#bae6fd;text-align:right}
+.sm{font-size:10px;color:#8fb8cc}
+.ib{flex:0 0 26px;height:26px;box-sizing:border-box;border-radius:5px;border:1px solid #1b6fa3;background:#0a2238;display:flex;align-items:center;justify-content:center}
+.bt{min-height:30px;padding:0 10px;border-radius:5px;border:1px solid #1b6fa3;background:#0b2a45;color:#e0f2fe;font:600 11px Inter,sans-serif;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.bar{height:4px;border-radius:2px;background:#0f2b42;overflow:hidden}
+.qa{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 10px;border-radius:5px;border:1px solid #1b6fa3;background:#0a1e33;color:#e0f2fe;font:600 11px Orbitron,sans-serif;letter-spacing:1px;cursor:pointer;text-align:left}
+</style>
+</helmet>
+<div style="min-height: 1000px; box-sizing: border-box; padding: 12px; display: flex; flex-direction: column; gap: 10px; color: #e6f1f8; font-family: Inter, sans-serif; background-color: #020913; background-image: radial-gradient(circle at 50% 38%, rgba(14, 116, 180, 0.28), transparent 55%), linear-gradient(rgba(56, 189, 248, 0.045) 1px, transparent 1px), linear-gradient(90deg, rgba(56, 189, 248, 0.045) 1px, transparent 1px); background-size: 100% 100%, 36px 36px, 36px 36px">
+  <dc-import name="TopBar" active="command" hint-size="100%,62px"></dc-import>
+
+  <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch">
+    <div style="flex: 1 1 280px; max-width: 300px; display: flex; flex-direction: column; gap: 10px">
+      <section class="p">
+        <div class="hd"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#67e8f9" stroke-width="2" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"></path></svg>SYSTEM OVERVIEW</div>
+        <div style="display: flex; align-items: center; gap: 10px">
+          <div style="flex: 1 1 auto; display: flex; flex-direction: column">
+            <sc-for list="{{ sys }}" as="r" hint-placeholder-count="6"><div class="rw" style="min-height: 19px; font-size: 11px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#67e8f9" stroke-width="2" aria-hidden="true"><path d="{{ r.icon }}"></path></svg>{{ r.label }}<span class="v">{{ r.value }}</span></div></sc-for>
+          </div>
+          <div style="flex: 0 0 88px; height: 88px; border-radius: 50%; background: conic-gradient(#34d399 0 92%, #0f2b42 0); box-shadow: 0 0 16px rgba(52, 211, 153, 0.45); display: flex; align-items: center; justify-content: center">
+            <div style="width: 70px; height: 70px; border-radius: 50%; background: #061626; display: flex; flex-direction: column; align-items: center; justify-content: center"><span style="font-family: Orbitron, sans-serif; font-size: 20px; font-weight: 700; color: #e0f2fe">92%</span><span class="sm" style="font-size: 8px; letter-spacing: 1px">HEALTH</span></div>
+          </div>
+        </div>
+      </section>
+      <section class="p">
+        <div class="hd"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#67e8f9" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M8 20h8M12 16v4"></path></svg>CONNECTED DEVICES<a class="x" href="Settings.dc.html" style="color: #34d399">6 ONLINE</a></div>
+        <sc-for list="{{ devices }}" as="d" hint-placeholder-count="7"><div class="rw"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#a9d4e8" stroke-width="1.8" aria-hidden="true"><path d="{{ d.icon }}"></path></svg>{{ d.name }}<span class="v" style="{{ d.st }}">{{ d.status }}</span><span style="{{ d.dot }}"></span></div></sc-for>
+      </section>
+      <section class="p">
+        <div class="hd"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#67e8f9" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg>UPCOMING SCHEDULE<a class="x" href="#">VIEW CALENDAR</a></div>
+        <sc-for list="{{ sched }}" as="e" hint-placeholder-count="4"><div class="rw"><span class="ib" style="flex-basis: 30px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#67e8f9" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><path d="M12 8v4l3 2"></path></svg></span><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #e0f2fe; min-width: 38px">{{ e.time }}</span><span style="display: flex; flex-direction: column"><span>{{ e.title }}</span><span class="sm">{{ e.sub }}</span></span></div></sc-for>
+      </section>
+      <section class="p">
+        <div class="hd"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2" aria-hidden="true"><path d="M12 3l9 16H3z"></path><path d="M12 10v4M12 17v.5"></path></svg>IMPORTANT ALERTS<a class="x" href="Trust.dc.html">VIEW ALL</a></div>
+        <sc-for list="{{ alerts }}" as="a" hint-placeholder-count="3"><div class="rw"><span class="ib" style="{{ a.box }}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="{{ a.color }}" stroke-width="2" aria-hidden="true"><path d="{{ a.icon }}"></path></svg></span><span style="display: flex; flex-direction: column; flex: 1 1 auto"><span>{{ a.title }}</span><span class="sm">{{ a.sub }}</span></span><button class="bt">{{ a.action }}</button></div></sc-for>
+      </section>
+    </div>
+
+    <section class="p" style="flex: 2 1 480px; padding: 14px; gap: 10px; border-color: #2186c4; box-shadow: 0 0 24px rgba(56, 189, 248, 0.25), inset 0 0 50px rgba(14, 116, 180, 0.18)">
+      <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; flex: 1 1 auto">
+        <div style="flex: 1 1 190px; display: flex; flex-direction: column; gap: 8px">
+          <div><div style="font-family: Orbitron, sans-serif; font-size: 26px; font-weight: 800; letter-spacing: 2px; text-shadow: 0 0 12px rgba(56, 189, 248, 0.6)">YASHIKA</div><div style="font-family: Orbitron, sans-serif; font-size: 11px; letter-spacing: 2px; color: #67e8f9">SYSTEM DIAGNOSTICS</div></div>
+          <sc-for list="{{ diag }}" as="d" hint-placeholder-count="7">
+            <div style="display: flex; align-items: center; gap: 9px">
+              <span class="ib" style="flex-basis: 30px; height: 30px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#67e8f9" stroke-width="1.8" aria-hidden="true"><path d="{{ d.icon }}"></path></svg></span>
+              <span style="flex: 1 1 auto; min-width: 0"><span style="display: block; font-size: 11px; letter-spacing: 1px; color: #e0f2fe">{{ d.label }}</span><span style="display: block; font-size: 10px; color: #34d399">{{ d.sub }}</span></span>
+              <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #bae6fd; text-align: right">{{ d.value }}</span>
+            </div>
+          </sc-for>
+          <div style="margin-top: auto; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #8fb8cc">STATUS <span style="color: #34d399">ONLINE</span></div>
+        </div>
+        <div style="flex: 1 1 300px; display: flex; justify-content: center"><dc-import name="Globe" size="320" hint-size="320px,352px"></dc-import></div>
+      </div>
+      <dc-import name="VoiceCore" hint-size="100%,130px"></dc-import>
+    </section>
+
+    <div style="flex: 1 1 280px; max-width: 300px; display: flex; flex-direction: column; gap: 10px">
+      <section class="p">
+        <div class="hd"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#67e8f9" stroke-width="2" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"></path></svg>ACTIVE TASKS<button class="bt" style="margin-left: auto; min-height: 24px; padding: 0 8px; font-size: 10px">+ NEW</button><a class="x" style="margin-left: 4px" href="#">VIEW ALL</a></div>
+        <sc-for list="{{ tasks }}" as="t" hint-placeholder-count="4"><div style="display: flex; gap: 8px; align-items: center"><span class="ib"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#67e8f9" stroke-width="2" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 12h6M9 16h6"></path></svg></span><span style="flex: 1 1 auto; min-width: 0"><span style="display: flex; font-size: 12px"><span>{{ t.title }}</span><span style="{{ t.pctStyle }}">{{ t.pct }}</span></span><span class="sm" style="display: block">{{ t.sub }}</span><span class="bar" style="display: block; margin-top: 3px"><span style="{{ t.fill }}"></span></span></span></div></sc-for>
+      </section>
+      <section class="p">
+        <div class="hd"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#67e8f9" stroke-width="2" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M6 18l2-2M16 8l2-2"></path></svg>CURRENT OPERATIONS<span class="x" style="color: #67e8f9">2 RUNNING</span></div>
+        <sc-for list="{{ ops }}" as="o" hint-placeholder-count="2"><div style="display: flex; gap: 8px; align-items: center"><span class="ib"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="2" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7M21 4v5h-5"></path></svg></span><span style="flex: 1 1 auto; min-width: 0"><span style="display: flex; font-size: 12px"><span>{{ o.title }}</span><span style="margin-left: auto; font-family: 'JetBrains Mono', monospace; font-size: 11px">{{ o.pct }}</span></span><span class="sm" style="display: block">{{ o.sub }}</span><span class="bar" style="display: block; margin-top: 3px"><span style="{{ o.fill }}"></span></span></span></div></sc-for>
+      </section>
+      <section class="p" style="border-color: #b45309; box-shadow: 0 0 16px rgba(245, 177, 61, 0.25)">
+        <div class="hd" style="border-color: #4a3410"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#f5b13d" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>NEEDS YOU<span class="x" style="min-width: 18px; height: 18px; border-radius: 9px; background: #ef4444; color: #fff; text-align: center; line-height: 18px">2</span></div>
+        <div class="rw"><span class="ib" style="border-color: #b45309; background: #2a1d06"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#f5b13d" stroke-width="2" aria-hidden="true"><path d="M3 6h18v12H3zM3 6l9 7 9-7"></path></svg></span><span style="display: flex; flex-direction: column; flex: 1 1 auto"><span>Send email to Priya</span><span class="sm">Draft ready · 4 min left</span></span><a class="bt" href="PhoneApproval.dc.html" style="background: #f5b13d; border-color: #f5b13d; color: #1a1205">Review</a></div>
+        <div class="rw"><span class="ib" style="border-color: #b45309; background: #2a1d06"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#f5b13d" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg></span><span style="display: flex; flex-direction: column; flex: 1 1 auto"><span>Dog walker door access</span><span class="sm">Standing approval ends Friday</span></span><a class="bt" href="Trust.dc.html">Review</a></div>
+      </section>
+      <section class="p">
+        <div class="hd"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#67e8f9" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="4"></circle></svg>RIGHT NOW<a class="x" href="#">VIEW ALL ALERTS</a></div>
+        <div class="rw" style="border: 1px solid #1c6a4c; border-radius: 5px; padding: 6px 8px; background: #071d17"><span style="display: flex; flex-direction: column"><span style="color: #34d399">Best next step: finish the Q4 report</span><span class="sm">Client call in 78 min</span></span></div>
+        <div class="rw"><span>Home server load 18%</span><span class="v">Normal</span></div>
+        <div class="rw"><span>Courier expected</span><span class="v">14:00</span></div>
+      </section>
+      <section class="p">
+        <div class="hd"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#67e8f9" stroke-width="2" aria-hidden="true"><path d="M12 8v4l3 2M3 12a9 9 0 1 0 3-6.7M3 4v5h5"></path></svg>RECENT ACTIVITY<a class="x" href="Trust.dc.html">VIEW ALL</a></div>
+        <div class="rw"><span>Turned off kitchen lights</span><button class="bt" style="margin-left: auto">Undo</button></div>
+        <div class="rw"><span>Saved draft to Priya</span><button class="bt" style="margin-left: auto">Open</button></div>
+      </section>
+    </div>
+
+    <div style="flex: 1 1 200px; max-width: 220px; display: flex; flex-direction: column; gap: 10px">
+      <section class="p">
+        <div class="hd"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#67e8f9" stroke-width="2" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"></path></svg>QUICK ACTIONS</div>
+        <sc-for list="{{ quick }}" as="q" hint-placeholder-count="4"><button class="qa"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#67e8f9" stroke-width="1.8" aria-hidden="true"><path d="{{ q.icon }}"></path></svg>{{ q.label }}</button></sc-for>
+      </section>
+      <section class="p">
+        <div class="hd"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#67e8f9" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"></rect><path d="M9 9h6v6H9z"></path></svg>MODEL STATUS<span class="x" style="color: #34d399">2 READY</span></div>
+        <sc-for list="{{ llm }}" as="l" hint-placeholder-count="3"><div class="rw"><span class="ib"><span style="font: 700 10px Orbitron, sans-serif; color: #bae6fd">{{ l.mark }}</span></span><span style="display: flex; flex-direction: column"><span>{{ l.name }}</span><span class="sm" style="{{ l.st }}">{{ l.status }}</span></span><span style="{{ l.dot }}"></span></div></sc-for>
+        <a href="AICore.dc.html" style="font-family: 'JetBrains Mono', monospace; font-size: 11px; text-align: center">Manage models</a>
+      </section>
+      <section class="p">
+        <div class="hd"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#67e8f9" stroke-width="2" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg>VOICE COMMANDS</div>
+        <div style="font-size: 12px; line-height: 1.8; color: #cfe9f3">“What's on today?”<br>“Reply to Priya”<br>“Lock the front door”<br>“Call the dentist”</div>
+      </section>
+      <section class="p" style="border-color: #b91c1c; background: linear-gradient(180deg, rgba(60, 10, 18, 0.95), rgba(25, 5, 10, 0.95)); box-shadow: 0 0 18px rgba(239, 68, 68, 0.3)">
+        <div class="hd" style="color: #fca5a5; border-color: #5a1420">EMERGENCY</div>
+        <button style="min-height: 48px; border-radius: 6px; border: 1px solid #f87171; background: linear-gradient(180deg, #dc2626, #991b1b); color: #fff; font: 800 13px Orbitron, sans-serif; letter-spacing: 2px; box-shadow: 0 0 20px rgba(239, 68, 68, 0.6); cursor: pointer">STOP EVERYTHING</button>
+        <button class="qa" style="justify-content: center; border-color: #38bdf8">TAKE CONTROL</button>
+        <div class="sm" style="line-height: 1.4">Stops tools, voice and routines. Fire and leak safety keeps running.</div>
+      </section>
+    </div>
+  </div>
+
+  <dc-import name="BottomBar" hint-size="100%,68px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const I = {
+      cpu: 'M7 7h10v10H7zM9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4',
+      mem: 'M4 7h16v10H4zM8 7v10M12 7v10M16 7v10',
+      disk: 'M4 6h16v12H4zM8 14h.01M12 14h4',
+      net: 'M2 9a15 15 0 0 1 20 0M5 13a10 10 0 0 1 14 0M12 18h.01',
+      pwr: 'M12 3v9M6.5 7a7 7 0 1 0 11 0',
+      clock: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7v5l3 2',
+      mail: 'M3 6h18v12H3zM3 6l9 7 9-7',
+      send: 'M3 11l18-8-8 18-2-8z',
+      chat: 'M4 5h16v11H9l-5 4z',
+      home: 'M3 11l9-7 9 7v9H3zM9 20v-6h6v6',
+      cal: 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4',
+      laptop: 'M5 5h14v10H5zM2 19h20',
+      shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
+      bill: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
+      check: 'M5 12l4 4 10-10',
+      door: 'M6 3h12v18H6zM14 12h.01',
+      sun: 'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 2v2M12 20v2M2 12h2M20 12h2'
+    };
+    const green = 'color:#34d399', grey = 'color:#8fb8cc', amber = 'color:#f5b13d';
+    const dot = (c) => 'width:7px;height:7px;border-radius:50%;flex:0 0 7px;background:' + c + ';box-shadow:0 0 6px ' + c;
+    const sys = [
+      { icon: I.cpu, label: 'CPU usage', value: '18%' },
+      { icon: I.mem, label: 'Memory', value: '1.1 / 8 GB' },
+      { icon: I.disk, label: 'Disk usage', value: '34%' },
+      { icon: I.net, label: 'Network', value: '2.4 MB/s' },
+      { icon: I.pwr, label: 'Power', value: 'UPS 100%' },
+      { icon: I.clock, label: 'Uptime', value: '3d 4h' }
+    ];
+    const dev = (icon, name, status, c, st) => ({ icon, name, status, st, dot: dot(c) });
+    const devices = [
+      dev(I.mail, 'Email (IMAP)', 'Online', '#34d399', green),
+      dev(I.send, 'Telegram', 'Online', '#34d399', green),
+      dev(I.chat, 'Signal', 'Online', '#34d399', green),
+      dev(I.chat, 'WhatsApp', 'Assisted', '#f5b13d', amber),
+      dev(I.home, 'Home Assistant', 'Online', '#34d399', green),
+      dev(I.cal, 'Google Calendar', 'Online', '#34d399', green),
+      dev(I.laptop, 'MacBook · iPhone', 'Online', '#34d399', green)
+    ];
+    const sched = [
+      { time: '09:30', title: 'Team stand-up', sub: 'Daily sync' },
+      { time: '11:00', title: 'Client call', sub: 'Video · 45 min' },
+      { time: '14:00', title: 'Courier window', sub: 'Door stays locked' },
+      { time: '18:30', title: 'Family dinner', sub: 'Home' }
+    ];
+    const box = (c, bg) => 'border-color:' + c + ';background:' + bg;
+    const alerts = [
+      { icon: I.shield, color: '#f87171', box: box('#7f1d1d', '#2a0b10'), title: 'Code request blocked', sub: 'Unknown sender asked for an OTP', action: 'View' },
+      { icon: I.bill, color: '#f5b13d', box: box('#b45309', '#2a1d06'), title: 'Electricity bill due', sub: 'Tomorrow · read only', action: 'Open' },
+      { icon: I.check, color: '#34d399', box: box('#1c6a4c', '#071d17'), title: 'Backup verified', sub: '03:00 · audit chain ok', action: 'Log' }
+    ];
+    const diag = [
+      { label: 'AI MODEL', sub: 'Active', value: 'Local · Ollama', icon: 'M9 3h6v4H9zM5 7h14v10H5zM8 17v4M16 17v4' },
+      { label: 'AI PROVIDERS', sub: 'Ready', value: '2 available', icon: 'M12 3l8 4-8 4-8-4zM4 12l8 4 8-4M4 17l8 4 8-4' },
+      { label: 'VOICE', sub: 'Listening', value: 'On', icon: 'M9 3h6v11H9zM5 11a7 7 0 0 0 14 0M12 18v3' },
+      { label: 'CONNECTED APPS', sub: 'Linked', value: '6 of 9', icon: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z' },
+      { label: 'MEMORY', sub: 'Facts stored', value: '1,248', icon: 'M5 5h14v14H5zM9 9h6v6H9z' },
+      { label: 'AUDIT CHAIN', sub: 'Verified', value: '03:00', icon: I.shield },
+      { label: 'RUNNING FOR', sub: 'Since last restart', value: '3d 4h', icon: I.clock }
+    ];
+    const bar = (p, c) => 'display:block;height:100%;width:' + p + '%;background:' + c + ';box-shadow:0 0 6px ' + c;
+    const pct = (c) => 'margin-left:auto;font-family:JetBrains Mono,monospace;font-size:11px;color:' + c;
+    const tasks = [
+      { title: 'Prepare Q4 report', sub: 'Due today 18:00', pct: '72%', pctStyle: pct('#bae6fd'), fill: bar(72, '#38bdf8') },
+      { title: 'Reply to supplier quotes', sub: 'Due today', pct: '46%', pctStyle: pct('#bae6fd'), fill: bar(46, '#38bdf8') },
+      { title: 'Clean up Downloads', sub: '18 files to sort', pct: '68%', pctStyle: pct('#bae6fd'), fill: bar(68, '#38bdf8') },
+      { title: 'Renew car insurance', sub: 'Was due yesterday', pct: 'LATE', pctStyle: pct('#f5b13d'), fill: bar(100, '#f5b13d') }
+    ];
+    const ops = [
+      { title: 'Summarizing 14 new emails', sub: 'Drafting replies', pct: '37%', fill: bar(37, '#a78bfa') },
+      { title: 'Organizing Downloads', sub: 'Categorizing 36 files', pct: '68%', fill: bar(68, '#a78bfa') }
+    ];
+    const quick = [
+      { icon: 'M9 3h6v11H9zM5 11a7 7 0 0 0 14 0M12 18v3', label: 'VOICE COMMAND' },
+      { icon: I.cal, label: 'OPEN CALENDAR' },
+      { icon: I.door, label: 'CHECK THE HOUSE' },
+      { icon: I.sun, label: 'MORNING BRIEF' }
+    ];
+    const llm = [
+      { mark: 'OL', name: 'Ollama (local)', status: 'Connected', st: green, dot: dot('#34d399') },
+      { mark: 'AN', name: 'Anthropic (cloud)', status: 'Connected', st: green, dot: dot('#34d399') },
+      { mark: 'OA', name: 'OpenAI-compatible', status: 'Not set up', st: grey, dot: dot('#475569') }
+    ];
+    return { sys, devices, sched, alerts, diag, tasks, ops, quick, llm };
+  }
+}
+</script>
+</body>
+</html>

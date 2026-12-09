@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Yashika phone home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap">
+<style>
+body{margin:0;background:#020913}
+.m{font-family:'JetBrains Mono',monospace}
+.lbl{font-family:'Orbitron',sans-serif;font-size:10px;letter-spacing:2px;color:#8fd8ea}
+.card{position:relative;flex:1 1 0;padding:10px;border-radius:6px;border:1px solid #1b6fa3;background:linear-gradient(180deg,#0b2036,#071526);box-shadow:0 0 12px rgba(56,189,248,0.15);display:flex;flex-direction:column;gap:4px;min-width:0}
+.card::before{content:'';position:absolute;top:-1px;left:-1px;width:8px;height:8px;border:solid #67e8f9;border-width:2px 0 0 2px}
+.tab{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:60px;min-height:48px;justify-content:center;background:none;border:none;color:#b7cfdc;font:500 11px Inter,sans-serif;cursor:pointer;text-decoration:none}
+.chip{font-family:'JetBrains Mono',monospace;font-size:12px;color:#e0f2fe;background:#0b2a45;border:1px solid #1b6fa3;border-radius:4px;padding:0 12px;min-height:36px;white-space:nowrap;cursor:pointer;box-shadow:0 0 8px rgba(56,189,248,0.2)}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; background-color: #020913; background-image: radial-gradient(circle at 50% 22%, rgba(14, 116, 180, 0.3), transparent 60%), linear-gradient(rgba(56, 189, 248, 0.045) 1px, transparent 1px), linear-gradient(90deg, rgba(56, 189, 248, 0.045) 1px, transparent 1px); background-size: 100% 100%, 28px 28px, 28px 28px; color: #e6f1f8; font-family: Inter, sans-serif; overflow: hidden">
+  <header style="display: flex; align-items: center; gap: 8px; padding: 18px 16px 0">
+    <div style="flex: 1 1 auto">
+      <div style="font-family: Orbitron, sans-serif; font-size: 17px; font-weight: 700; letter-spacing: 3px">YASHIKA</div>
+      <div class="m" style="font-size: 11px; color: #8fa7b8"><span style="color: #34d399">●</span> All systems normal</div>
+    </div>
+    <button aria-label="Notifications, 3 unread" style="width: 44px; height: 44px; border-radius: 12px; border: 1px solid #1b6fa3; background: #0a1e33; color: #f5b13d"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4z"></path><path d="M10 20h4"></path></svg></button>
+    <button aria-label="Stop everything" style="height: 44px; padding: 0 12px; border-radius: 6px; border: 1px solid #f87171; background: linear-gradient(180deg, #dc2626, #991b1b); box-shadow: 0 0 14px rgba(239, 68, 68, 0.6); color: #fff; font: 700 12px Orbitron, sans-serif; letter-spacing: 1px">STOP</button>
+  </header>
+
+  <div style="display: flex; flex-direction: column; align-items: center; gap: 4px">
+    <dc-import name="Globe" size="220" hint-size="220px,242px"></dc-import>
+    <div style="font-family: Orbitron, sans-serif; font-size: 12px; letter-spacing: 3px; color: #67e8f9">LISTENING</div>
+    <div style="display: flex; align-items: center; gap: 2px; height: 26px" aria-hidden="true">
+      <sc-for list="{{ wave }}" as="b" hint-placeholder-count="34"><div style="{{ b.style }}"></div></sc-for>
+    </div>
+    <div style="font-size: 12px; color: #b7cfdc">Say “Hey Yashika” or tap the mic</div>
+  </div>
+
+  <a href="PhoneApproval.dc.html" style="margin: 0 16px; display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 6px; border: 1px solid #f5b13d; background: linear-gradient(180deg, #2a1d06, #140f05); box-shadow: 0 0 16px rgba(245, 177, 61, 0.3); color: #e6f1f8; text-decoration: none">
+    <div style="flex: 1 1 auto"><div class="lbl" style="color: #f5b13d">NEEDS YOU · 2</div><div style="font-weight: 600; font-size: 14px; margin-top: 2px">Send email to Priya</div><div class="m" style="font-size: 11px; color: #e8d6b0">Draft ready · 4 min left</div></div>
+    <span style="padding: 9px 14px; border-radius: 9px; background: #f5b13d; color: #1a1205; font-weight: 600; font-size: 13px">Review</span>
+  </a>
+
+  <div style="display: flex; gap: 8px; padding: 0 16px">
+    <div class="card"><span class="lbl">DOOR</span><span style="font-weight: 600; font-size: 14px; color: #34d399">Locked</span></div>
+    <div class="card"><span class="lbl">TASKS</span><span style="font-weight: 600; font-size: 14px">3 · <span style="color: #f5b13d">1 late</span></span></div>
+    <div class="card"><span class="lbl">RUNNING</span><span style="font-weight: 600; font-size: 14px">2 jobs</span></div>
+  </div>
+
+  <div style="display: flex; gap: 8px; padding: 0 16px; overflow-x: auto">
+    <button class="chip">Morning brief</button><button class="chip">Check the house</button><button class="chip">Find a file</button>
+  </div>
+
+  <div style="display: flex; gap: 10px; align-items: center; padding: 0 16px">
+    <label for="pcmd" style="position: absolute; left: -9999px">Message Yashika</label>
+    <input id="pcmd" placeholder="Type a request…" style="flex: 1 1 auto; min-width: 0; height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 6px; border: 1px solid #1b6fa3; background: #050f1b; color: #e6f1f8; font: 14px Inter, sans-serif">
+    <button aria-label="Talk to Yashika" style="width: 52px; height: 52px; border-radius: 50%; border: 2px solid #38bdf8; background: #0a2238; color: #bae6fd; box-shadow: 0 0 16px rgba(56, 189, 248, 0.5)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg></button>
+  </div>
+
+  <div style="flex: 1 1 auto"></div>
+  <nav aria-label="Main" style="display: flex; justify-content: space-around; padding: 6px 6px 16px; border-top: 1px solid #1b6fa3; background: linear-gradient(180deg, #0b2036, #061322); box-shadow: 0 -4px 16px rgba(56, 189, 248, 0.15)">
+    <a class="tab" href="Phone.dc.html" style="color: #67e8f9">Core</a>
+    <button class="tab">Chat</button>
+    <button class="tab">Home</button>
+    <a class="tab" href="PhoneApproval.dc.html" style="color: #f5b13d">Needs you</a>
+    <button class="tab">More</button>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const hs = [4, 8, 14, 10, 18, 24, 14, 8, 20, 26, 16, 10, 22, 26, 18, 8, 12, 20, 24, 14, 8, 16, 22, 12, 6, 14, 20, 10, 6, 12, 8, 6, 4, 4];
+    const wave = hs.map((h) => ({ style: 'width:3px;border-radius:2px;background:#38bdf8;box-shadow:0 0 5px rgba(56,189,248,0.7);height:' + h + 'px' }));
+    return { wave };
+  }
+}
+</script>
+</body>
+</html>

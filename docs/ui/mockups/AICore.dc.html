@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Yashika AI core</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap">
+<style>
+body{margin:0;background:#020913}
+.p{position:relative;background:linear-gradient(180deg,rgba(11,34,58,0.92),rgba(4,15,28,0.94));border:1px solid #1b6fa3;border-radius:6px;box-shadow:0 0 14px rgba(56,189,248,0.18),inset 0 0 18px rgba(56,189,248,0.07);padding:16px;display:flex;flex-direction:column;gap:10px}
+.p::before,.p::after{content:'';position:absolute;width:12px;height:12px;border-color:#67e8f9;border-style:solid}
+.p::before{top:-1px;left:-1px;border-width:2px 0 0 2px}.p::after{bottom:-1px;right:-1px;border-width:0 2px 2px 0}
+.h{font-family:'Orbitron',sans-serif;font-size:12px;font-weight:700;letter-spacing:2px;color:#e0f2fe;text-shadow:0 0 8px rgba(56,189,248,0.5)}
+.m{font-family:'JetBrains Mono',monospace}
+.s{font-size:12px;color:#8fa7b8;line-height:1.5}
+.tag{font-family:'JetBrains Mono',monospace;font-size:10px;padding:3px 7px;border-radius:4px;border:1px solid #1b6fa3;background:#071a2c;color:#8fd8ea}
+.btn{min-height:40px;padding:0 14px;border-radius:5px;border:1px solid #1b6fa3;background:#0b2a45;color:#e0f2fe;font:600 13px Inter,sans-serif;cursor:pointer}
+.card{flex:1 1 220px;background:linear-gradient(180deg,#0b2036,#071526);border:1px solid #1b6fa3;border-radius:6px;padding:14px;display:flex;flex-direction:column;gap:8px;box-shadow:inset 0 0 14px rgba(56,189,248,0.06)}
+.sel{border-color:#38bdf8;box-shadow:0 0 18px rgba(56,189,248,0.45),inset 0 0 18px rgba(56,189,248,0.15)}
+</style>
+</helmet>
+<div style="min-height: 1000px; box-sizing: border-box; padding: 14px; display: flex; flex-direction: column; gap: 12px; background-color: #020913; background-image: radial-gradient(circle at 50% 30%, rgba(14, 116, 180, 0.24), transparent 60%), linear-gradient(rgba(56, 189, 248, 0.045) 1px, transparent 1px), linear-gradient(90deg, rgba(56, 189, 248, 0.045) 1px, transparent 1px); background-size: 100% 100%, 36px 36px, 36px 36px; color: #e6f1f8; font-family: Inter, sans-serif">
+  <dc-import name="TopBar" active="core" hint-size="100%,70px"></dc-import>
+
+  <section class="p" style="flex-direction: row; flex-wrap: wrap; gap: 20px; align-items: center">
+    <div style="flex: 2 1 420px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; gap: 8px"><span class="tag" style="color: #34d399; border-color: #1c4a3a">● Ready for chat</span><span class="tag">Private data stays home</span></div>
+      <div class="h">AI CONTROL CENTER</div>
+      <div style="font-size: 30px; font-weight: 600">Which model thinks for Yashika</div>
+      <div class="s" style="font-size: 14px; max-width: 620px">Private data (your messages, camera, one-time codes) is only ever sent to a model running in your home. Cloud models can help with everything else, if you allow it.</div>
+      <div style="display: flex; gap: 10px"><button class="btn" style="background: #0f3a52; border-color: #22d3ee">Refresh models</button><button class="btn">Test all</button></div>
+    </div>
+    <div style="flex: 1 1 280px; display: flex; flex-direction: column; gap: 10px">
+      <div class="card"><span class="s">Private data model</span><span class="m">Ollama · local 8B model</span></div>
+      <div class="card"><span class="s">General model</span><span class="m">Anthropic · cloud</span></div>
+      <div class="card"><span class="s">If a model is down</span><span class="m">Use local · never move private data to cloud</span></div>
+    </div>
+  </section>
+
+  <section class="p">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px">
+      <div><div class="h">PROVIDERS</div><div class="s">API keys are kept in the secret broker on your home server. Yashika's chat, logs and plugins never see them.</div></div>
+      <span class="m s">2 of 5 set up</span>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 12px">
+      <div class="card sel"><div style="display: flex; justify-content: space-between"><b>Ollama</b><span class="tag" style="color: #34d399">LOCAL · ACTIVE</span></div><span class="s">Runs on this machine or another one on your tailnet.</span><span class="m" style="font-size: 12px">http://ollama.tailnet:11434</span><button class="btn">Choose model</button></div>
+      <div class="card sel"><div style="display: flex; justify-content: space-between"><b>Anthropic</b><span class="tag" style="color: #34d399">CLOUD · ACTIVE</span></div><span class="s">Planning and writing for non-private tasks.</span><span class="m" style="font-size: 12px">Key ••••••• in broker</span><button class="btn">Manage</button></div>
+      <div class="card"><div style="display: flex; justify-content: space-between"><b>OpenAI-compatible</b><span class="tag">LOCAL OR CLOUD</span></div><span class="s">vLLM, LM Studio, llama.cpp or any compatible server.</span><span class="m s">Not set up</span><button class="btn">Set up</button></div>
+      <div class="card"><div style="display: flex; justify-content: space-between"><b>Gemini</b><span class="tag">CLOUD</span></div><span class="s">Optional second cloud provider.</span><span class="m s">Not set up</span><button class="btn">Add key</button></div>
+      <div class="card"><div style="display: flex; justify-content: space-between"><b>OpenAI</b><span class="tag">CLOUD</span></div><span class="s">Optional second cloud provider.</span><span class="m s">Not set up</span><button class="btn">Add key</button></div>
+    </div>
+  </section>
+
+  <div style="display: flex; flex-wrap: wrap; gap: 12px">
+    <section class="p" style="flex: 3 1 520px">
+      <div class="h">WHAT GOES WHERE</div>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; font-size: 13px; border: 1px solid #16344a; border-radius: 10px; overflow: hidden">
+        <div class="m s" style="padding: 10px; background: #0c1a27">DATA</div><div class="m s" style="padding: 10px; background: #0c1a27">EXAMPLES</div><div class="m s" style="padding: 10px; background: #0c1a27">SENT TO</div>
+        <div style="padding: 10px; border-top: 1px solid #16344a">Private</div><div style="padding: 10px; border-top: 1px solid #16344a">Messages, camera, codes, health</div><div style="padding: 10px; border-top: 1px solid #16344a; color: #34d399">Local model only · locked</div>
+        <div style="padding: 10px; border-top: 1px solid #16344a">General</div><div style="padding: 10px; border-top: 1px solid #16344a">Weather, search, planning a trip</div><div style="padding: 10px; border-top: 1px solid #16344a">Cloud allowed</div>
+        <div style="padding: 10px; border-top: 1px solid #16344a">Secrets</div><div style="padding: 10px; border-top: 1px solid #16344a">Passwords, API keys</div><div style="padding: 10px; border-top: 1px solid #16344a; color: #ffb4bf">Never sent, never stored in logs</div>
+      </div>
+    </section>
+    <section class="p" style="flex: 2 1 380px">
+      <div class="h">PRIVACY MODE</div>
+      <label class="card" style="flex: 0 0 auto; flex-direction: row; align-items: flex-start; gap: 10px"><input type="radio" name="pm" style="width: 18px; height: 18px; accent-color: #22d3ee"><span><b>This home only</b><br><span class="s">Every request stays on your own hardware.</span></span></label>
+      <label class="card sel" style="flex: 0 0 auto; flex-direction: row; align-items: flex-start; gap: 10px"><input type="radio" name="pm" checked style="width: 18px; height: 18px; accent-color: #22d3ee"><span><b>Private stays home</b> <span class="tag">DEFAULT</span><br><span class="s">Cloud helps with general tasks only.</span></span></label>
+      <label class="card" style="flex: 0 0 auto; flex-direction: row; align-items: flex-start; gap: 10px"><input type="radio" name="pm" style="width: 18px; height: 18px; accent-color: #22d3ee"><span><b>Ask me each time</b><br><span class="s">Yashika asks before any cloud call.</span></span></label>
+      <div class="s">Cloud spend this month: <span class="m" style="color: #e6f1f8">$3.20 of $20 limit</span></div>
+    </section>
+  </div>
+
+  <dc-import name="BottomBar" hint-size="100%,70px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1040}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
