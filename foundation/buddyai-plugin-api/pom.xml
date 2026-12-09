@@ -11,4 +11,13 @@
 
   <artifactId>buddyai-plugin-api</artifactId>
   <name>buddyai-plugin-api</name>
+
+  <!-- Deliberately no compile dependencies: plugin-api has zero internal (and external) dependencies. -->
+  <dependencies>
+    <dependency>
+      <groupId>org.assertj</groupId>
+      <artifactId>assertj-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
 </project>

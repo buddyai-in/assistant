@@ -11,6 +11,7 @@ module in.buddyai.assistant.contracts {
   exports in.buddyai.assistant.contracts.plugin;
   exports in.buddyai.assistant.contracts.approval;
   exports in.buddyai.assistant.contracts.event;
+  exports in.buddyai.assistant.contracts.port;
 
   // ApprovalBinding has a package-private @JsonCreator (mandatory "v" member).
   opens in.buddyai.assistant.contracts.approval to tools.jackson.databind;
