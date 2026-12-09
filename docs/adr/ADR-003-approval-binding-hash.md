@@ -41,6 +41,7 @@ bindingHash = SHA-256( UTF-8( JCS(binding) ) )
 - Every binding (per-action and standing) carries `"v":1`. Because `v` is inside the hashed object, the version is covered by the approver's signature and cannot be swapped.
 - Any future change to the binding (new member, changed encoding, different hash function) bumps `v` and gets an ADR amendment with new golden vectors. Old versions are not reinterpreted.
 - Verifiers (server consume path, approver devices, contracts constructors) accept only the versions they implement, today `{1}`. An unknown or missing `v` is rejected: the approver refuses to sign, the executor fails closed and audits `APPROVAL_HASH_MISMATCH`.
+- Java verifiers parse received binding bytes only via `ApprovalBinding.fromCanonicalJson`, which also rejects any input that is not byte-identical to its own re-canonicalised v1 encoding (contracts-spec §7). This is an implementation rule, not a protocol change; the hashed object is unchanged.
 
 ### Signing
 

@@ -185,3 +185,11 @@ Recorded after the team-lead review of CP-P0-01/02 (merged). Versions below are 
 **General rule (applies to every library, not only Jackson).** `buddyai-bom` is the single source of versions. Where a library is managed by both `buddyai-bom` and the Boot BOM, the `buddyai-bom` version wins (import order) and core-app/surfaces must resolve exactly the same version as every other module. Enforced by CP-P0-10 (test fails if core-app or surfaces resolve any version different from `buddyai-bom`).
 
 **BOM release coupling.** `buddyai-bom` has no parent and carries a literal `<version>` (`0.1.0-SNAPSHOT`); internal modules are managed as `${project.version}` of the BOM. At every release the BOM version must be bumped together with `buddyai-parent` (same version, same commit). The release script/checklist must verify both match; a mismatch fails the release.
+
+## Amendment 2 (2026-12-09)
+
+Recorded at the architect review of CP-P0-03..09.
+
+- **`buddyai-plugin-api` P0 content.** A JPMS module cannot export an empty package, so the P0 skeleton contains exactly one type: `in.buddyai.assistant.plugin.api.PluginApi` (final, private constructor) with `public static final int VERSION = 1`, bumped on any incompatible change of the module's API. Accepted. Rule 5 of choices is unchanged (no internal dependencies). Any further type in this module needs an ADR.
+- **`buddyai-common` test-jar** is managed in `buddyai-bom` (`<type>test-jar</type>`, `${project.version}`) so consumers declare it without a version; it may be used only in `test` scope.
+- **`.gitattributes`:** `*.json -text` (golden vectors are byte-exact on every OS) and `*.java text eol=lf`.

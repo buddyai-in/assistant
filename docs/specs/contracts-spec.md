@@ -13,13 +13,13 @@
 4. Nullable components are annotated `@org.jspecify.annotations.Nullable`; everything else is non-null. The module is `@NullMarked`.
 5. Strings: "non-blank" means `!s.isBlank()`. Lengths are counted in UTF-16 `char`s (`String.length()`).
 6. Time: `java.time.Instant`. Where the spec says *second precision*, the constructor rejects `getNano() != 0`.
-7. JPMS module `in.buddyai.assistant.contracts`; `requires transitive in.buddyai.assistant.common; requires transitive com.fasterxml.jackson.annotation; requires static org.jspecify;`. Exports every package below.
-8. **Jackson:** contracts depend only on `jackson-annotations`. Serialization is done with Jackson 3 (`tools.jackson.databind`) configured by `in.buddyai.assistant.common.json.BuddyJson.mapper()`:
+7. JPMS module `in.buddyai.assistant.contracts`; `requires transitive in.buddyai.assistant.common; requires transitive com.fasterxml.jackson.annotation; requires static org.jspecify;`. Exports every package below. Additionally `opens in.buddyai.assistant.contracts.approval to tools.jackson.databind;` (the non-public `ApprovalBinding` `@JsonCreator`); no other `opens`.
+8. **Jackson:** contracts declare Maven dependencies only on `buddyai-common`, `jackson-annotations` and `jspecify`; no direct dependency on `jackson-databind` (amended 2026-12-09). Databind *types* that `buddyai-common`'s public API already exposes (`JsonNode` via `CanonicalJson.toTree()`/`of(JsonNode)`, reached through common's `requires transitive tools.jackson.databind`) may be used read-only in contracts code, e.g. `ApprovalBinding.fromCanonicalJson`. Contracts must never construct or configure an `ObjectMapper`/`JsonMapper`, and no databind type may appear as a record component or in a public signature of contracts. Serialization is done with Jackson 3 (`tools.jackson.databind`) configured by `in.buddyai.assistant.common.json.BuddyJson.mapper()`:
    - record components map to camelCase properties of the same name;
    - enums serialize as their `name()` unless a `@JsonProperty` on the constant says otherwise (only `Platform`, `TosRisk`, `HealthCheckType`);
    - `Instant` as ISO-8601 string in UTC with `Z` (Jackson 3 default: dates not as timestamps);
    - `FAIL_ON_UNKNOWN_PROPERTIES = true`, `FAIL_ON_NULL_FOR_PRIMITIVES = true`, `STRICT_DUPLICATE_DETECTION = true`;
-   - nullable fields are written as explicit `null` (`JsonInclude.Include.ALWAYS`) so round trips are exact;
+   - nullable fields are written as explicit `null` (`JsonInclude.Include.ALWAYS`) so round trips are exact; **exception — manifest types** (`CapabilityDeclaration`, `HealthCheckSpec`, `SecretRequirement`, `PluginManifest`, package `plugin`): their JSON form *is* the manifest JSON Schema (connector-spi-spec §2), so member names follow the schema and absent optionals are **omitted** (`JsonInclude.Include.NON_NULL` on the component), never written as `null` (the schema rejects explicit `null`). On read, an absent member maps to `null`. Round trips of schema-valid manifests stay exact;
    - deserialization goes through the canonical constructor (records), so invariants always run.
 9. Every type has a Jackson round-trip test (`serialize → deserialize → equals`) and one test per invariant.
 
@@ -68,6 +68,8 @@ public record Ulid(String value) implements Comparable<Ulid> { // ^[0-7][0-9A-HJ
 package in.buddyai.assistant.common.time;
 // No custom Clock interface: inject java.time.InstantSource everywhere.
 public final class MutableInstantSource implements java.time.InstantSource { ... } // test helper, in common test-jar
+// The test-jar is managed in buddyai-bom (artifactId buddyai-common, <type>test-jar</type>, version ${project.version});
+// consumers declare it with <type>test-jar</type> and <scope>test</scope> only.
 
 package in.buddyai.assistant.common.result;
 public sealed interface Result<T, E> { record Ok<T,E>(T value) ...; record Err<T,E>(E error) ...; }
@@ -78,6 +80,7 @@ public sealed interface Result<T, E> { record Ok<T,E>(T value) ...; record Err<T
 - Strings: escape only `"`, `\`, and U+0000..U+001F (`\b \t \n \f \r` short forms, others `\u00xx` lowercase hex). Everything else, including U+0080 and non-BMP, is emitted as raw UTF-8. Lone surrogates → `JcsException`.
 - Object members sorted by key compared as **UTF-16 code unit** sequences (`String.compareTo` in Java does exactly this).
 - Numbers: IEEE-754 double, ES6 `Number.prototype.toString` formatting. Implementation: take the shortest round-trip digits from `Double.toString` (JDK ≥ 19 guarantees shortest), then place the decimal point per ES6 (plain notation for 1e-6 ≤ |x| < 1e21, otherwise `d.ddde±n`). `-0` → `0`. NaN/Infinity impossible from JSON.
+  - **Two-digit correction (accepted 2026-12-09):** `Double.toString` always emits at least two significant digits and then picks the closest such value (e.g. `Double.MIN_VALUE` → `4.9E-324`), whereas ES6 picks the fewest digits. So when the JDK digit string has exactly 2 significant digits, try the 1-digit candidates (closest to the 2-digit value first, i.e. round-half-up of the second digit, then the other neighbour; `9`→`10` carries into the exponent) and use the first one that parses back to the same double. Longer JDK outputs are already shortest and are used unchanged. Required test: `5e-324` canonicalizes to `5e-324` (ES6 `JSON.stringify(5e-324)`), not `4.9e-324`.
 - I-JSON guard: integer literals with absolute value > 2^53−1 → `JcsException` (prevents silent precision loss in args).
 - No whitespace; output UTF-8 without BOM.
 
@@ -204,7 +207,11 @@ Invariants (mirror the JSON Schema in connector-spi-spec.md; the record re-check
 | `vendor` | non-blank ≤ 128 |
 | `license` | non-blank SPDX expression ≤ 128 (syntax not validated in P0) |
 | `platforms` | non-empty; if it contains `ANY` it contains nothing else |
-| `capabilities` | non-empty; tool names unique; `tier` (if set) must be ≥ catalog floor and not `SAFETY_REFLEX`; `privacy` (if set) at least as strict as floor; no `SYSTEM` capability |
+| `capabilities` | non-empty; tool names unique (per-entry floor/SYSTEM rules are checked by `CapabilityDeclaration` itself, see below) |
+| `CapabilityDeclaration` (constructor) | `capability` has no `SYSTEM` flag; `tier` (if set) not `SAFETY_REFLEX` and ≥ catalog floor (message names `MANIFEST_TIER_BELOW_FLOOR`); `privacy` (if set) at least as strict as catalog floor (`MANIFEST_PRIVACY_BELOW_FLOOR`); `tool` `^[A-Za-z0-9_.-]{1,64}$`; `inputSchema`, `outputSchema` JSON objects. Checking here (not only in `PluginManifest`) means no under-floor declaration can exist at all. |
+| `CapabilityDeclaration` JSON | component `capability` is serialized as member **`id`** (manifest schema); `tier`/`privacy` omitted when null (§0.8 manifest exception) |
+| `requiredPermissions` + `egressDomains` | any permission `network.egress` or `network.egress:<q>` ⇒ `egressDomains` non-empty (connector-spi-spec §2 check 7, enforced in the record too) |
+| `HealthCheckSpec` JSON | `tool` omitted when null (§0.8 manifest exception) |
 | `requiredSecrets[].name` | `^[a-z][a-z0-9_]{0,63}$`, unique |
 | `requiredPermissions` | each from the vocabulary in connector-spi-spec §3; unique; stored sorted |
 | `egressDomains` | each `^(\*\.)?([a-z0-9-]{1,63}\.)+[a-z]{2,63}$`; no bare `*`; unique; stored sorted |
@@ -226,6 +233,9 @@ public record ApprovalBinding(ToolName toolName, CanonicalJson canonicalArgs, Sh
   public static final int BINDING_VERSION = 1;   // emitted as "v":1; verifiers accept only known versions
   public CanonicalJson canonicalJson();   // exact 8-member object of ADR-003 (includes "v":1)
   public Sha256Digest hash();             // Sha256.ofCanonical(canonicalJson())
+  @JsonProperty("v") public int version(); // always BINDING_VERSION; emitted as member "v" in the Jackson form
+  public static ApprovalBinding fromCanonicalJson(CanonicalJson json); // verifier entry point, see table
+  // Jackson: @JsonCreator (non-public) takes "v" plus the 7 components; missing or unsupported "v" → rejected
 }
 
 public record ApprovalRequest(Ulid approvalId, Ulid proposalId, CapabilityId capability, RiskTier tier,
@@ -253,6 +263,8 @@ public record StandingApproval(Ulid standingApprovalId, ToolName toolName, Capab
 | `ApprovalBinding.nonce` | `^[A-Za-z0-9_-]{43}$` and base64url-decodes to exactly 32 bytes |
 | `ApprovalBinding.expiresAt` | second precision |
 | `ApprovalBinding.canonicalJson()` member encodings | `v` → JSON integer `1` (`ApprovalBinding.BINDING_VERSION`); `toolName` → `ToolName.toString()`; `canonicalArgs` → embedded object; `pluginHash` → `"sha256:<hex>"`; `approvalId` → ULID string; `expiresAt` → `DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss'Z'").withZone(UTC)`; `approverPolicy` → `{"acceptedFactors":[...],"policyId":...,"stepUpRequired":...}` |
+| `ApprovalBinding` `v` (Jackson form) | serialization writes `"v":1`; deserialization requires `v` present and a JSON integer equal to `BINDING_VERSION` (`1.0`, `"1"`, `2`, absent → rejected). The Jackson form is a transport form, not the hashed form; only `canonicalJson()` is hashed. |
+| `ApprovalBinding.fromCanonicalJson` | the only way verifiers (executor consume path, tests, future approver-side Java) rebuild a binding from bytes they received. Rejects: non-object; missing/unknown `v`; member count ≠ 8 or any of the 7 other members missing; `approverPolicy` not exactly `{policyId, acceptedFactors, stepUpRequired}` with array/boolean types; unknown factor names; any component invariant. **And** rejects input that is not byte-identical to the rebuilt `canonicalJson()` (e.g. `expiresAt` with fractional seconds or offset, unsorted `acceptedFactors`), so a verifier can never silently normalise what the approver signed. |
 | `ApprovalRequest` | `approvalId.equals(binding.approvalId())`; `bindingHash.constantTimeEquals(binding.hash())` (recomputed); `tier == TIER_2_EXTERNAL_OR_PHYSICAL`; `capability` floor is TIER_2 or tier was escalated (no check beyond tier); `createdAt < binding.expiresAt` and `binding.expiresAt − createdAt ≤ 15 min`; `humanSummary` non-blank ≤ 500; if capability has `STEP_UP` then `binding.approverPolicy.stepUpRequired` is true |
 | `ApprovalGrant` | `credentialId`, `signature` base64url without padding, non-empty; `WEBAUTHN_PASSKEY` ⇒ `authenticatorData` and `clientDataJson` non-null base64url; `NATIVE_DEVICE_KEY` ⇒ both null |
 | `StandingApproval` | `argsConstraint` JSON object; `validFrom`, `expiresAt` second precision; `validFrom < expiresAt ≤ validFrom + 90 days`; `maxUses` null or ≥ 1; capability flags contain neither `NO_STANDING` nor `STEP_UP` nor `SYSTEM`; `bindingCanonicalJson()` contains `"v":1` and the other 8 members of ADR-003; `bindingHash` equals SHA-256 of `bindingCanonicalJson()`; `grant.approvalId == standingApprovalId`; `grant.bindingHash == bindingHash` |
@@ -311,6 +323,20 @@ public record CallEvent(Ulid eventId, Instant occurredAt, Provenance provenance,
 | MessageReceived | `UNTRUSTED_EXTERNAL` | ≥ `LOCAL_ONLY` | `text` ≤ 65 536 (may be empty if attachments non-empty); `provenance.source` == `"connector:" + connectorId` |
 | CallEvent | `UNTRUSTED_EXTERNAL` | ≥ `LOCAL_ONLY` | `transcriptText != null` ⇔ `kind == TRANSCRIPT_SEGMENT`; `provenance.source` == `"connector:" + connectorId` |
 
+**String bounds for event fields not covered above (decided 2026-12-09; every string in an event is bounded because most come from untrusted sources):**
+
+| Field | Rule |
+|---|---|
+| `MessageReceived.connectorId`, `CallEvent.connectorId` | manifest id regex `^[a-z0-9][a-z0-9.-]{0,63}$` (the connector's `PluginManifest.id`) |
+| `MessageReceived.conversationId`, `MessageReceived.senderId`, `CallEvent.callId` | non-blank ≤ 256 |
+| `MessageReceived.senderDisplayName`, `CallEvent.remoteParty` | null or ≤ 256 |
+| `CallEvent.transcriptText` | null or ≤ 65 536 |
+| `FrigateDetection.frigateEventId` | non-blank ≤ 128 |
+| `FrigateDetection.camera`, `FrigateDetection.label` | non-blank ≤ 64 |
+| `FrigateDetection.zones` | ≤ 32 entries, each non-blank ≤ 64 |
+| `FrigateDetection.snapshotRef` | null or non-blank ≤ 512 (opaque local ref, like `AttachmentRef.ref`) |
+| `HaStateChanged.oldState`, `newState` | null (old only) or ≤ 255 (Home Assistant's own state length limit) |
+
 All events: `provenance.originEventId` is null or equals `eventId`. `AttachmentRef.sizeBytes` ≥ 0; `mediaType` matches `^[a-z]+/[A-Za-z0-9.+-]+$`; `ref` is an opaque local reference (never a URL with credentials) ≤ 512.
 
 ## 9. Package `in.buddyai.assistant.contracts.port`
@@ -319,7 +345,7 @@ Interfaces and their records are specified in `docs/specs/orchestrator-ports-spe
 
 ## 10. Golden test vectors (must pass on Linux, macOS, Windows)
 
-Tests live in `buddyai-common` (V1–V3, SHA-256 basics) and `buddyai-contracts` (V4–V7). Store each **input** as a test resource file in UTF-8 and compare canonical output byte-for-byte; never rely on platform default charset or line endings (add `*.json -text` to `.gitattributes`).
+Tests live in `buddyai-common` (V1–V3, SHA-256 basics) and `buddyai-contracts` (V4–V7). Store each **input** as a test resource file in UTF-8 and compare canonical output byte-for-byte; never rely on platform default charset or line endings. The repository `.gitattributes` contains `*.json -text` (no EOL conversion of golden files on any OS; present since CP-P0-03) and `*.java text eol=lf`.
 
 Expected values were computed by the architect with a reference JCS (Node.js: ES6 `JSON.stringify` for primitives, keys sorted by UTF-16 code units) and hashed with three independent tools that agreed: `shasum -a 256`, `openssl dgst -sha256`, Python `hashlib.sha256`. V1 and V2 also match the published RFC 8785 examples.
 
@@ -330,9 +356,9 @@ V4–V7 were recomputed on 2026-12-09 after the owner added the binding version 
 - `"abc"` → `ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad`
 
 **V1 — RFC 8785 §3.2.2 sample (numbers, escapes, literals)**
-Input (ASCII; backslashes are literal JSON escapes):
+Input (exactly the RFC 8785 §3.2.2 sample, pure ASCII, one line, no trailing newline; every backslash is a literal JSON escape character in the file). Test resource `golden/v1-input.json` may hold `€` as raw UTF-8 instead of its escape; both forms were verified to give the canonical bytes and hash below:
 ```
-{"numbers":[333333333.33333329,1E30,4.50,2e-3,0.000000000000000000000000001],"string":"€$\u000F\u000aA'B"\\\\"\/","literals":[null,true,false]}
+{"numbers":[333333333.33333329,1E30,4.50,2e-3,0.000000000000000000000000001],"string":"\u20ac$\u000F\u000aA'\u0042\u0022\u005c\\\"\/","literals":[null,true,false]}
 ```
 Canonical (118 bytes UTF-8; `€` is raw U+20AC):
 ```
@@ -399,3 +425,19 @@ SHA-256: `sha256:c3b743eda0090b173d01a8c30e971dee8a0736210f09c3f51a750f5e637f748
 7. `AttachmentRef` added to `MessageReceived` (opaque local refs).
 8. `UserMessage` is always `TRUSTED_USER`.
 9. **Decided 2026-12-09 (owner):** approval and standing-approval bindings carry `"v":1`; V4–V7 recomputed (§10). Previous hashes without `v` (e.g. V4 `bb2767…aeb9e`) are obsolete and must not appear in tests.
+
+## 12. Implementation review rulings (CP-P0-03..09, architect, 2026-12-09)
+
+Divergences reported by dev-foundation and how the spec now reads:
+
+1. §10 V1 input line was corrupted (escapes decoded, invalid JSON). Replaced with the exact RFC 8785 §3.2.2 sample; re-verified with the reference JCS: canonical bytes, hex and SHA-256 unchanged (`2d5e01a3…978baacb`) for both the ASCII form and the raw-`€` test resource.
+2. `ApprovalBinding` Jackson form with mandatory `v`, and `fromCanonicalJson` as verifier entry point: accepted, plus a byte-identity requirement (§7 table). No protocol change (ADR-003 already defines `v`).
+3. Manifest types follow the manifest schema: `capability` ↔ `id`, absent optionals omitted (§0.8 exception).
+4. `network.egress` ⇒ non-empty `egressDomains` in the record, and tier/privacy floor checks in the `CapabilityDeclaration` constructor: confirmed (§6).
+5. Deep-link "owner's own host" rule moved out of contracts to the orchestrator (orchestrator-ports-spec §2/§3).
+6. Event string bounds set (§8).
+7. `buddyai-plugin-api` P0 marker class `PluginApi.VERSION`: accepted (ADR-001 Amendment 2).
+8. JCS two-digit correction for ES6 shortest numbers: accepted (§1).
+9. `buddyai-common` test-jar managed in the BOM (§1) and `.gitattributes` (§10): accepted.
+10. `ApprovalBinding` uses `tools.jackson.databind.JsonNode` internally (`fromJson`, `fromCanonicalJson`): accepted; §0.7/§0.8 amended (read-only use of databind types exposed by common's API; no direct databind dependency, no mapper, not in public signatures). Moving the parsing into common was rejected: it would add binding-specific code to common for no safety gain.
+11. `messaging.assisted_send` "degrades to notify-with-copy" (ADR-005) is represented by `degradesTo = null` plus `notifyFallback = true`; notify-with-copy is the orchestrator's final fallback, not a capability, so it never appears in `degradesTo`. Catalog content is correct; documented in ADR-005.

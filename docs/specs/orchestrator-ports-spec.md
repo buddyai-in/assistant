@@ -24,7 +24,10 @@ package in.buddyai.assistant.contracts.port;
 public enum NotificationPriority { LOW, NORMAL, HIGH, CRITICAL }
 
 public record NotificationAction(String actionId, String label, @Nullable String deepLink) {}
-// actionId ^[a-z0-9_-]{1,32}$; label non-blank ≤ 40; deepLink, if present, is an https URL on the owner's own host or an app URL scheme (buddyai:, whatsapp:, tel:, sms:, mailto:)
+// actionId ^[a-z0-9_-]{1,32}$; label non-blank ≤ 40; deepLink, if present, is either an absolute https URL
+// with a host and no userinfo, or an app URL scheme (buddyai:, whatsapp:, tel:, sms:, mailto:; scheme compared
+// case-insensitively). The record checks only this shape: contracts do not know the owner's host.
+// The "owner's own host" rule is enforced by the orchestrator (NotificationPort semantics rule 6).
 
 public record Notification(Ulid notificationId, NotificationPriority priority, String title, String body,
                            PrivacyClass privacy, @Nullable String copyText,
@@ -63,6 +66,7 @@ Semantics:
 3. `copyText` (degradation step 4) is delivered only if the channel has `COPY_TEXT`; otherwise the orchestrator picks another channel or uses the redacted pointer.
 4. Fan-out policy (which channels, in which order) is the orchestrator's; `CRITICAL` goes to all channels that can carry it.
 5. Idempotent per `notificationId`: a repeated call must not produce a second visible notification.
+6. **Deep-link host rule (orchestrator side, moved out of contracts 2026-12-09):** before calling any port, the orchestrator rejects (does not send, audits `NOTIFICATION_LINK_REJECTED`) a notification whose `https` deep link has a host other than the owner's configured hosts (PWA host on the tailnet and any host listed in `buddyai.yaml` `surfaces.allowedLinkHosts`), compared case-insensitively after IDNA normalisation, exact match (no suffix match). App-scheme links are not host-checked. Port implementations may assume this was done.
 
 ## 4. ApprovalChannelPort
 

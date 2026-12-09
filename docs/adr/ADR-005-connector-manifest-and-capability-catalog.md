@@ -102,5 +102,5 @@ The MCP host recomputes the hash from the live `tools/list` response at mount ti
 3. Flags vocabulary: `REQUIRES_BRIEF`, `STANDING_ONLY`, `STEP_UP`, `NO_STANDING`, `SYSTEM`, plus `UNTRUSTED_TRIGGER_UNDER_STANDING` (false everywhere until the ADR-002 open question is decided).
 4. Manifest file name `buddyai-manifest.json`; JSON Schema draft 2020-12.
 5. `requiredPermissions` uses a starter vocabulary (see connector-spi-spec); extending it needs architect approval.
-6. Only messaging has an assisted variant in the catalog; all other TIER_1/TIER_2 capabilities degrade straight to notify-with-copy.
+6. Only messaging has an assisted variant in the catalog; all other TIER_1/TIER_2 capabilities degrade straight to notify-with-copy. In `CapabilityCatalog` (contracts-spec §4) "degrades to notify-with-copy" is encoded as `degradesTo = null` with `notifyFallback = true` (this includes `messaging.assisted_send`); notify-with-copy is an orchestrator fallback, not a capability (clarified 2026-12-09).
 7. `pluginHash` composition as above (manifest + source digest + sorted tool descriptions, JCS).
