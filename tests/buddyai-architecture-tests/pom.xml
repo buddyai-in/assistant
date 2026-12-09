@@ -13,6 +13,14 @@
   <name>buddyai-architecture-tests</name>
 
   <dependencies>
+    <!-- ADR-001 Amendment 3 row 7 / gate C2: pom-type, test scope keeps the BOM off runtime classpaths
+         but forces reactor order, so -pl tests/buddyai-architecture-tests -am works. -->
+    <dependency>
+      <groupId>in.buddyai</groupId>
+      <artifactId>buddyai-bom</artifactId>
+      <type>pom</type>
+      <scope>test</scope>
+    </dependency>
     <!-- Compile scope on purpose: invoker:install seeds the IT repo from runtime-scope dependencies.
          ADR-001 section 5: this module sees every Java module so the ArchUnit rules run over the whole classpath. -->
     <dependency>
