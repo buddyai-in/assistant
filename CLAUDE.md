@@ -28,6 +28,11 @@ Team charter and task split: docs/TEAM.md. Architecture decisions: docs/adr/.
 - core-orchestrator -> core modules above. surfaces -> contracts + orchestrator ports.
 - connectors, edge, mcp servers -> contracts, connector-sdk, secret-client. Never core.
 
+## Building
+- The default `java` on this machine is 21. Run every Maven command with JDK 25:
+  `export JAVA_HOME="$(/usr/libexec/java_home -v 25)"` first (Temurin 25 is installed).
+- Maven 3.9.9 is on PATH as `mvn`. Docker is available for Testcontainers.
+
 ## Way of working
 - Test first (JUnit 6 Jupiter, version from the BOM; Testcontainers for integration). No task is done without passing tests and their output in the report.
 - One branch per task: `<team>/<task-id>-<slug>`. Work in an isolated worktree.
