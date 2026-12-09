@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 
 /** CP-P1-24: every vector in audit-golden.json parses and is already in JCS form. */
-class AuditGoldenFileTest {
+public class AuditGoldenFileTest {
 
   static final List<String> GROUPS =
       List.of(
@@ -25,7 +25,7 @@ class AuditGoldenFileTest {
           "redactionVectors",
           "payloadVectors");
 
-  static JsonNode golden() {
+  public static JsonNode golden() {
     try (InputStream in =
         AuditGoldenFileTest.class.getResourceAsStream("/golden/audit-golden.json")) {
       assertThat(in).as("audit-golden.json on the test classpath").isNotNull();
