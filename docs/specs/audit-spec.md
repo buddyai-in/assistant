@@ -113,3 +113,11 @@ Forgetting `owner` or `system` is not in P1.
 ## 8. Golden vectors
 
 `audit-golden.json` groups: `headerVectors` (header, canonical, hash, chain links), `aadVectors`, `kekWrapAadVectors`, `anchorStatementVectors`, `incidentLineVectors` (incident and `CLOSED` lines), `redactionVectors` (DEK, derived key, pointer, replacement), `payloadVectors` (DEK, fixed nonce, AAD, stored bytes, digest). Each vector has `name`, `input` (JSON), `canonical` (its JCS string). `AuditGoldenFileTest` checks each parses and is JCS. `AuditHashGoldenTest` (CP-P1-26) and `PayloadCipherTest` (CP-P1-28) check the derived values.
+
+Every ULID in a vector (`eventId`, `keyId`, `subjectId`, `installId`, `signerKeyId`, `incidentId`, `factId`, and any added later) must be valid Crockford base32 as `Ulid.parse` accepts it: 26 characters from `0123456789ABCDEFGHJKMNPQRSTVWXYZ` (no `I`, `L`, `O`, `U`), first character `0`-`7`. Anchor vectors carry the statement bytes only, no signature: Ed25519 signing is deterministic, but the test signing key is not a spec artifact, so signature tests generate a key at test time and check sign/verify round trips over the vector's `canonical` bytes. If a fixed signature vector is added later, its private key seed must be in the vector as hex so the value can be regenerated.
+
+## Change log
+
+### Amendment (2026-12-10): golden vector correction
+- `anchorStatementVectors[anchor]`: `installId` `01J9ZK3Q8M5W2R7T4V6X8Y0I6J` (invalid, contains `I`; reported by dev-audit) replaced with `01J9ZK3Q8M5W2R7T4V6X8Y0H6J` in `input` and `canonical`. SHA-256 of the new canonical statement (informational, not stored in the vector): `e327be034ac394e528661a258b0e487a1305da2327900902fc0e2f4845115a97`, matched by Python `hashlib`, `shasum -a 256` and `openssl dgst -sha256`.
+- No other vector depends on it: the anchor vector holds no signature, and no header, AAD or payload vector contains `installId`. All other ULIDs in the file were checked and are valid; all `canonical` strings re-checked as JCS of `input`; the three header `hash` values re-checked unchanged.
