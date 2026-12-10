@@ -360,6 +360,56 @@ abstract class ChainVerifierConformanceTest {
     assertThat(ms).isLessThan(10_000);
   }
 
+  @Test
+  void verifierNeverReleasesLockdown() throws Exception {
+    appendEvents(N);
+    lockdown.lockdown();
+    assertThat(verifier.verifyFull().ok()).isTrue();
+    assertThat(lockdown.isLockedDown()).isTrue();
+  }
+
+  @Test
+  void consistentPayloadAndDigestRewriteIsAHashMismatch() throws Exception {
+    appendEvents(N);
+    byte[] p = payloadOf(3);
+    p[12] ^= 0x01;
+    try (Connection c = runtime().writeDataSource().getConnection()) {
+      dropAppendOnlyProtections(c);
+      try (PreparedStatement ps =
+          c.prepareStatement("UPDATE audit_events SET payload = ?, payload_digest = ? WHERE seq = 3")) {
+        ps.setBytes(1, p);
+        ps.setString(2, Sha256.of(p).toString());
+        ps.executeUpdate();
+      }
+    }
+    expectFailure("HASH_MISMATCH", 3);
+  }
+
+  @Test
+  @Timeout(120)
+  void concurrentAppendsNeverCauseAnIncident() throws Exception {
+    appendEvents(1);
+    var stop = new java.util.concurrent.atomic.AtomicBoolean();
+    Thread t = Thread.ofPlatform().start(() -> { while (!stop.get()) { appendEvents(1); } });
+    try {
+      for (int i = 0; i < 3000; i++) {
+        long hs; String hh;
+        try (Connection c = runtime().readDataSource().getConnection();
+            Statement st = c.createStatement();
+            ResultSet rs = st.executeQuery("SELECT seq, hash FROM audit_chain_head WHERE id = 1")) {
+          rs.next(); hs = rs.getLong(1); hh = rs.getString(2);
+        }
+        VerificationResult r = verifier.verifyAfter(hs, Sha256Digest.parse(hh));
+        assertThat(r.ok()).as("iteration " + i + ": " + r).isTrue();
+      }
+    } finally {
+      stop.set(true);
+      t.join();
+    }
+    assertThat(lockdown.isLockedDown()).isFalse();
+    assertThat(incidentFile()).doesNotExist();
+  }
+
   // ---- helpers ----
 
   private static final String INSERT =

@@ -58,18 +58,46 @@ public final class IncidentLog {
       if (parent != null) {
         Files.createDirectories(parent);
       }
+      boolean created = !Files.exists(file);
       try (FileChannel ch =
           FileChannel.open(
               file, StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.APPEND)) {
+        // A crash can leave a torn last line; end it so this incident keeps its own line.
+        if (!created && needsLineBreak()) {
+          ch.write(ByteBuffer.wrap(new byte[] {'\n'}));
+        }
         ByteBuffer buf = ByteBuffer.wrap(line);
         while (buf.hasRemaining()) {
           ch.write(buf);
         }
         ch.force(true);
       }
+      if (created && parent != null) {
+        fsyncDirectory(parent);
+      }
     } catch (IOException e) {
       throw new UncheckedIOException("could not append the incident line", e);
     }
     return id;
+  }
+
+  private boolean needsLineBreak() throws IOException {
+    try (FileChannel in = FileChannel.open(file, StandardOpenOption.READ)) {
+      long size = in.size();
+      if (size == 0) {
+        return false;
+      }
+      ByteBuffer last = ByteBuffer.allocate(1);
+      in.read(last, size - 1);
+      return last.get(0) != '\n';
+    }
+  }
+
+  private static void fsyncDirectory(Path dir) throws IOException {
+    try (FileChannel ch = FileChannel.open(dir, StandardOpenOption.READ)) {
+      ch.force(true);
+    } catch (IOException | UnsupportedOperationException e) {
+      // Some platforms cannot open or sync a directory; the file itself is already fsynced.
+    }
   }
 }

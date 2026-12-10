@@ -31,7 +31,7 @@ import org.jooq.impl.DSL;
 public final class ChainVerifier {
 
   static final int PAGE_SIZE = 5_000;
-  private static final int MAX_CATCH_UP_PASSES = 20;
+  private static final int MAX_CATCH_UP_PASSES = 100;
 
   private final StorageRuntime runtime;
   private final LockdownSwitch lockdown;
@@ -81,6 +81,7 @@ public final class ChainVerifier {
     long lastSeq = startSeq;
     Sha256Digest lastHash = startHash;
     long verified = 0;
+    long previousHeadSeq = -1;
     for (int pass = 0; pass < MAX_CATCH_UP_PASSES; pass++) {
       long before = verified;
       // Stream every record after the last one verified.
@@ -128,8 +129,13 @@ public final class ChainVerifier {
       if (headMatches) {
         return VerificationResult.ok(verified, lastSeq);
       }
+      // A head ahead of what was streamed is not tampering by itself: an append may have committed
+      // after the last page was read. Re-stream while the head keeps moving or records keep
+      // arriving. A head that stays ahead of the chain with nothing new to read is a mismatch.
       boolean progressed = verified > before;
-      if (headSeq > lastSeq && progressed) {
+      boolean headMoved = headSeq != previousHeadSeq;
+      previousHeadSeq = headSeq;
+      if (headSeq > lastSeq && (progressed || headMoved)) {
         continue;
       }
       if (headSeq < startSeq) {
@@ -142,7 +148,9 @@ public final class ChainVerifier {
       return fail("HEAD_MISMATCH", firstBad, verified, lastSeq,
           "head (seq " + headSeq + ") does not match the last record (seq " + lastSeq + ")");
     }
-    return fail("HEAD_MISMATCH", lastSeq + 1, verified, lastSeq, "chain kept moving during verification");
+    // Not evidence of tampering, so no lockdown and no incident: the caller may retry.
+    throw new IllegalStateException(
+        "audit chain kept growing for " + MAX_CATCH_UP_PASSES + " passes; verification not concluded");
   }
 
   private static VerificationResult checkRecord(
