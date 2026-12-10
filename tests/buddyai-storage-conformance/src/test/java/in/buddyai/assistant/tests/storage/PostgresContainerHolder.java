@@ -62,6 +62,15 @@ final class PostgresContainerHolder implements AutoCloseable {
         + name;
   }
 
+  /** Plain-text {@code pg_dump} of one database, run inside the container. */
+  byte[] pgDump(String database) throws Exception {
+    var result = postgres.execInContainer("pg_dump", "-U", postgres.getUsername(), "-d", database);
+    if (result.getExitCode() != 0) {
+      throw new IllegalStateException("pg_dump failed: " + result.getStderr());
+    }
+    return result.getStdout().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+  }
+
   String username() {
     return postgres.getUsername();
   }

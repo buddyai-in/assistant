@@ -36,9 +36,35 @@ public final class PayloadCipher {
   }
 
   public byte[] encrypt(byte[] dek, PayloadAad aad, CanonicalJson payload, Set<String> neverLogPointers) {
+    return encrypt(dek, aad, payload, neverLogPointers, null);
+  }
+
+  /**
+   * Redacts, then adds the top-level {@code "correlationId"} member when non-null (ADR-007
+   * Amendment 2), then JCS, the size check and encryption. The payload must be a JSON object without
+   * a top-level {@code correlationId} member.
+   */
+  public byte[] encrypt(
+      byte[] dek,
+      PayloadAad aad,
+      CanonicalJson payload,
+      Set<String> neverLogPointers,
+      in.buddyai.assistant.common.id.Ulid correlationId) {
+    if (!payload.isObject()) {
+      throw new IllegalArgumentException("audit payload must be a JSON object");
+    }
+    if (payload.toTree().has("correlationId")) {
+      throw new IllegalArgumentException("payload must not contain a top-level correlationId member");
+    }
     byte[] nonce = new byte[NONCE_BYTES];
     random.nextBytes(nonce);
-    return encryptWithNonce(dek, aad, redact(dek, payload, neverLogPointers), nonce);
+    CanonicalJson redacted = redact(dek, payload, neverLogPointers);
+    if (correlationId != null) {
+      JsonNode tree = redacted.toTree();
+      ((ObjectNode) tree).put("correlationId", correlationId.value());
+      redacted = CanonicalJson.of(tree);
+    }
+    return encryptWithNonce(dek, aad, redacted, nonce);
   }
 
   /** Visible for golden-vector tests: no redaction, caller-chosen nonce. Never reuse a nonce. */
