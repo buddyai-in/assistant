@@ -32,9 +32,36 @@ class EmbeddingModelLoaderTest {
   @Test
   void correctHashLoads() throws Exception {
     ModelPins pins = write("model-bytes".getBytes(StandardCharsets.UTF_8), "{}".getBytes(StandardCharsets.UTF_8));
-    EmbeddingModelFiles files = EmbeddingModelLoader.load(dir, pins);
-    assertThat(files.modelPath()).isEqualTo(dir.resolve("onnx/model.onnx"));
-    assertThat(files.tokenizerPath()).isEqualTo(dir.resolve("tokenizer.json"));
+    VerifiedEmbeddingModel m = EmbeddingModelLoader.load(dir, pins);
+    assertThat(m.modelBuffer().isDirect()).isTrue();
+    assertThat(m.modelBuffer().isReadOnly()).isTrue();
+    assertThat(bytesOf(m.modelBuffer())).isEqualTo("model-bytes".getBytes(StandardCharsets.UTF_8));
+    assertThat(m.tokenizerStream().readAllBytes()).isEqualTo("{}".getBytes(StandardCharsets.UTF_8));
+  }
+
+  @Test
+  void fileChangedOnDiskAfterLoadHasNoEffectOnLoadedBytes() throws Exception {
+    ModelPins pins = write("model-bytes".getBytes(StandardCharsets.UTF_8), "{}".getBytes(StandardCharsets.UTF_8));
+    VerifiedEmbeddingModel m = EmbeddingModelLoader.load(dir, pins);
+    Files.write(dir.resolve("onnx/model.onnx"), "evil-bytes!".getBytes(StandardCharsets.UTF_8));
+    Files.write(dir.resolve("tokenizer.json"), "{\"x\":1}".getBytes(StandardCharsets.UTF_8));
+    assertThat(bytesOf(m.modelBuffer())).isEqualTo("model-bytes".getBytes(StandardCharsets.UTF_8));
+    assertThat(m.tokenizerStream().readAllBytes()).isEqualTo("{}".getBytes(StandardCharsets.UTF_8));
+  }
+
+  @Test
+  void eachModelBufferCallIsIndependent() throws Exception {
+    ModelPins pins = write("model-bytes".getBytes(StandardCharsets.UTF_8), "{}".getBytes(StandardCharsets.UTF_8));
+    VerifiedEmbeddingModel m = EmbeddingModelLoader.load(dir, pins);
+    java.nio.ByteBuffer first = m.modelBuffer();
+    first.position(first.limit());
+    assertThat(m.modelBuffer().remaining()).isEqualTo("model-bytes".length());
+  }
+
+  private static byte[] bytesOf(java.nio.ByteBuffer b) {
+    byte[] out = new byte[b.remaining()];
+    b.get(out);
+    return out;
   }
 
   @Test
@@ -126,7 +153,8 @@ class EmbeddingModelLoaderTest {
         override != null && !override.isBlank()
             ? Path.of(override)
             : Path.of(System.getProperty("user.home"), ".cache", "buddyai-test", "embedding-model", pins.revision());
-    EmbeddingModelFiles files = EmbeddingModelLoader.load(cache, pins);
-    assertThat(files.modelPath()).isRegularFile();
+    VerifiedEmbeddingModel m = EmbeddingModelLoader.load(cache, pins);
+    assertThat(m.modelBuffer().remaining()).isGreaterThan(100_000_000);
+    assertThat(m.tokenizerStream().readAllBytes()).isNotEmpty();
   }
 }
