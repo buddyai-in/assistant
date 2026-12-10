@@ -192,6 +192,17 @@ Notes (no change needed):
 
 CHANGES REQUIRED at f7edffe (755 tests green; all 8 mutants killed). Blocking: `ChainVerifier.run()` can report HEAD_MISMATCH and lock down if an append commits between the last empty page and the head read. Reproduced on both engines while writes continued; no tampering involved. Should fix: IncidentLog torn-line newline, parent-dir fsync on create, IncidentLog unit tests, tests for consistent payload+digest rewrite and for never calling release(). Sent back to dev-audit.
 
+Re-review at 943bf00: the concurrent-append blocker is fixed, but the new re-stream rule let an attacker who deleted the tail keep moving only the head row, which ended inconclusive with no incident. Fix: once a pass has seen head H, the next pass must stream to at least H. Also add tests for that bypass and for the inconclusive contract. Sent back to dev-audit.
+
+Ruling: after the pass limit (100) the verifier throws IllegalStateException ("inconclusive"). That means no lockdown and no incident. Tampering always comes back as a result (`ok=false`), never as an exception. Caller acceptance:
+- CP-P1-33 boot verify: runs before the writer queue accepts appends. If inconclusive, fail closed: refuse to open for writes, log, and retry a bounded number of times with backoff. No lockdown, no incident. Treat a DB read error the same way.
+- core-app background verify: retry later with backoff. After 3 consecutive inconclusive runs, or no conclusive verify within a set window, raise a health/ops alert (not a lockdown). Never retry silently forever.
+- Both: never catch IllegalStateException in a way that also swallows a returned `ok=false`.
+
+## CP-P1-19 re-review (2026-12-10)
+
+At a4aa717 all five fixes were confirmed and 9 of 10 mutants were killed (756 tests green). One required item remains: a raw-SQL test that the UPDATE trigger rejects changes to created_at, subject_id and state_key on a live row. Non-blocking: tighten the revival rule (`NEW.created_at = NEW.updated_at`). Note that the size cap is 65536 UTF-16 code units, not bytes. Sent back to dev-memory.
+
 ## Memory migration numbers (2026-12-10)
 
 V1 chunks (CP-P1-08) · V2 knowledge graph (CP-P1-16) · V3 retired · V4 approvals (CP-P1-20) · V5 working state (CP-P1-19) · V6 proposal link + unique fact key (CP-P1-18). Flyway runs with outOfOrder=false, so branches must merge in version order.
