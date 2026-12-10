@@ -344,4 +344,43 @@ abstract class AnchorServiceTest {
       t.join(5000);
     }
   }
+
+  @Test
+  void aHungSchedulerTickDoesNotBlockCloseAndIsInterrupted() throws Exception {
+    java.util.concurrent.CountDownLatch entered = new java.util.concurrent.CountDownLatch(1);
+    java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+    java.util.concurrent.atomic.AtomicBoolean interrupted = new java.util.concurrent.atomic.AtomicBoolean();
+    AnchorSink hung =
+        new AnchorSink() {
+          @Override
+          public void publish(SignedAnchor a) {
+            entered.countDown();
+            while (true) { // ignores interrupts (a sink stuck in uninterruptible I/O), but records them
+              try {
+                release.await();
+                return;
+              } catch (InterruptedException e) {
+                interrupted.set(true);
+              }
+            }
+          }
+
+          @Override
+          public Optional<SignedAnchor> latest() {
+            return Optional.empty();
+          }
+        };
+    AnchorService s = newService(hung, signer);
+    appendMany(100);
+    s.start(Duration.ofMillis(20));
+    try {
+      assertThat(entered.await(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+      appendOne();
+      org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(Duration.ofSeconds(15), s::close);
+      assertThat(interrupted.get()).isTrue(); // shutdownNow ran after the bounded wait
+      assertThat(anchorRows()).isEqualTo(2);
+    } finally {
+      release.countDown();
+    }
+  }
 }

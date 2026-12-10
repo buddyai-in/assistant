@@ -107,4 +107,84 @@ class DirectoryAnchorSinkTest {
     assertThat(Files.readString(file)).isEqualTo("someone else's file");
     assertThat(names()).containsExactly("anchor-00000000000000000006.json");
   }
+
+  private static byte[] bytesOf(Path p) throws Exception {
+    return Files.readAllBytes(p);
+  }
+
+  @Test
+  void aForeignFileCreatedDuringTheRaceIsNeverReplaced() throws Exception {
+    Path target = dir.resolve(DirectoryAnchorSink.fileName(5));
+    byte[] foreign = "foreign".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    DirectoryAnchorSink sink =
+        new DirectoryAnchorSink(
+            dir,
+            (t, tmp) -> {
+              Files.write(t, foreign);
+              Files.createLink(t, tmp); // throws FileAlreadyExistsException
+            });
+    assertThatThrownBy(() -> sink.publish(anchor(5, 1)))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("differs");
+    assertThat(bytesOf(target)).isEqualTo(foreign);
+    assertThat(names()).containsExactly(target.getFileName().toString());
+  }
+
+  @Test
+  void theSameRaceWithIdenticalBytesSucceeds() throws Exception {
+    DirectoryAnchorSink plain = new DirectoryAnchorSink(dir);
+    Path other = Files.createTempDirectory(dir, "other");
+    new DirectoryAnchorSink(other).publish(anchor(5, 1));
+    byte[] same = bytesOf(other.resolve(DirectoryAnchorSink.fileName(5)));
+    DirectoryAnchorSink sink =
+        new DirectoryAnchorSink(
+            dir,
+            (t, tmp) -> {
+              Files.write(t, same);
+              Files.createLink(t, tmp);
+            });
+    sink.publish(anchor(5, 1));
+    assertThat(plain.latest()).contains(anchor(5, 1));
+    assertThat(names().stream().filter(n -> n.startsWith(".tmp-"))).isEmpty();
+  }
+
+  @Test
+  void withoutHardLinksTheAnchorIsPublishedByMove() throws Exception {
+    DirectoryAnchorSink sink =
+        new DirectoryAnchorSink(
+            dir,
+            (t, tmp) -> {
+              throw new UnsupportedOperationException("no links");
+            });
+    sink.publish(anchor(7, 2));
+    assertThat(names()).containsExactly(DirectoryAnchorSink.fileName(7));
+    assertThat(sink.latest()).contains(anchor(7, 2));
+  }
+
+  @Test
+  void aLinkFailureAfterTheTargetAppearedIsCheckedAgainstTheContent() throws Exception {
+    Path other = Files.createTempDirectory(dir, "other");
+    new DirectoryAnchorSink(other).publish(anchor(8, 3));
+    byte[] same = bytesOf(other.resolve(DirectoryAnchorSink.fileName(8)));
+    DirectoryAnchorSink ok =
+        new DirectoryAnchorSink(
+            dir,
+            (t, tmp) -> {
+              Files.write(t, same);
+              throw new java.nio.file.FileSystemException(t.toString(), null, "link failed");
+            });
+    ok.publish(anchor(8, 3));
+    assertThat(ok.latest()).contains(anchor(8, 3));
+
+    DirectoryAnchorSink bad =
+        new DirectoryAnchorSink(
+            dir,
+            (t, tmp) -> {
+              Files.write(t, "x".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+              throw new java.nio.file.FileSystemException(t.toString(), null, "link failed");
+            });
+    assertThatThrownBy(() -> bad.publish(anchor(9, 3)))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("differs");
+  }
 }

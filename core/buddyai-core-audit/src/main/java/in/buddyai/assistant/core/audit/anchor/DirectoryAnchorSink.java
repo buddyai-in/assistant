@@ -36,10 +36,21 @@ public final class DirectoryAnchorSink implements AnchorSink {
   private static final Pattern NAME = Pattern.compile("anchor-(\\d{20})\\.json");
   private static final SecureRandom RANDOM = new SecureRandom();
 
+  /** Test seam: creates {@code target} as a hard link to {@code tmp}; must fail if target exists. */
+  interface Linker {
+    void link(Path target, Path tmp) throws IOException;
+  }
+
   private final Path dir;
+  private final Linker linker;
 
   public DirectoryAnchorSink(Path dir) {
+    this(dir, Files::createLink);
+  }
+
+  DirectoryAnchorSink(Path dir, Linker linker) {
     this.dir = Objects.requireNonNull(dir, "dir").toAbsolutePath();
+    this.linker = Objects.requireNonNull(linker, "linker");
   }
 
   static String fileName(long seq) {
@@ -73,7 +84,7 @@ public final class DirectoryAnchorSink implements AnchorSink {
       try {
         // createLink fails if the target exists, so a file made by another process is never replaced
         // (rename(2) would replace it).
-        Files.createLink(target, tmp);
+        linker.link(target, tmp);
       } catch (FileAlreadyExistsException e) {
         checkSame(target, content, seq);
         return;
