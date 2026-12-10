@@ -329,7 +329,12 @@ abstract class FactWriteGateConformanceTest {
     return Stream.of(
         prov("core:sync", TrustLevel.VERIFIED_SYSTEM),
         prov("connector:mail", TrustLevel.UNTRUSTED_EXTERNAL),
-        prov("llm:planner", TrustLevel.TRUSTED_USER));
+        prov("llm:planner", TrustLevel.TRUSTED_USER),
+        prov("connector:mail", TrustLevel.TRUSTED_USER),
+        prov("webhook:hook1", TrustLevel.TRUSTED_USER),
+        prov("cron:daily", TrustLevel.TRUSTED_USER),
+        prov("core:sync", TrustLevel.TRUSTED_USER),
+        prov("plugin:x", TrustLevel.TRUSTED_USER));
   }
 
   @ParameterizedTest

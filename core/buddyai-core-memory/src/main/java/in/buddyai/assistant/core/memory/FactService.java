@@ -117,8 +117,8 @@ public final class FactService {
   }
 
   /**
-   * Owner decision on a proposal. Only a {@code TRUSTED_USER} provenance whose source is not an
-   * LLM may decide; anything else throws. Accepting writes a {@code TRUSTED_USER} version (new
+   * Owner decision on a proposal. Only a {@code TRUSTED_USER} provenance from an authenticated owner surface
+   * ({@code surface:} source) may decide; anything else throws. Accepting writes a {@code TRUSTED_USER} version (new
    * owner provenance, ADR-002 T2). Returns the canonical result when accepted; empty when the
    * proposal was rejected, is unknown for this subject, or was already decided (0 rows affected).
    */
@@ -127,7 +127,7 @@ public final class FactService {
     Objects.requireNonNull(subjectId, "subjectId");
     Objects.requireNonNull(proposalId, "proposalId");
     Objects.requireNonNull(owner, "owner");
-    if (owner.trust() != TrustLevel.TRUSTED_USER || owner.source().startsWith("llm:")) {
+    if (owner.trust() != TrustLevel.TRUSTED_USER || !owner.source().startsWith("surface:")) {
       throw new FactDeniedException("only an owner decision can accept or reject a proposal");
     }
     long now = clock.instant().toEpochMilli();
