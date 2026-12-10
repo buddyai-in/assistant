@@ -39,4 +39,8 @@ class ReactorArchitectureTest {
   @ArchTest
   static final ArchRule rule8LockdownReleaseOnlyFromAudit =
       ArchitectureRules.rule8LockdownReleaseOnlyFromAudit(ArchitectureRules.BASE);
+
+  @ArchTest
+  static final ArchRule rule9AuditInternalsOnlyViaApi =
+      ArchitectureRules.rule9AuditInternalsOnlyViaApi(ArchitectureRules.BASE);
 }
