@@ -17,13 +17,27 @@ public final class Sweeper {
   private final DSLContext dsl;
   private final Clock clock;
 
+  /** Tables the sweeper may delete from; a closed allowlist so it cannot be aimed at e.g. approvals. */
+  public enum Target {
+    WORKING_STATE
+  }
+
   public Sweeper(DSLContext dsl, Clock clock) {
     this.dsl = Objects.requireNonNull(dsl, "dsl");
     this.clock = Objects.requireNonNull(clock, "clock");
   }
 
-  /** Deletes every row of {@code table} with {@code expiresAt <= now}; returns the count. */
-  public int sweep(Table<?> table, Field<Long> expiresAt) {
+  /** Deletes every expired row of the allowlisted {@code target}; returns the count. */
+  public int sweep(Target target) {
+    Objects.requireNonNull(target, "target");
+    return switch (target) {
+      case WORKING_STATE ->
+          sweep(in.buddyai.assistant.core.memory.db.Tables.WORKING_STATE,
+              in.buddyai.assistant.core.memory.db.Tables.WORKING_STATE.EXPIRES_AT);
+    };
+  }
+
+  private int sweep(Table<?> table, Field<Long> expiresAt) {
     Objects.requireNonNull(table, "table");
     Objects.requireNonNull(expiresAt, "expiresAt");
     return dsl.deleteFrom(table).where(expiresAt.le(clock.millis())).execute();

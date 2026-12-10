@@ -7,7 +7,7 @@
 CREATE TABLE working_state (
   subject_id VARCHAR(128) NOT NULL,
   state_key  VARCHAR(128) NOT NULL,
-  value_json TEXT         NOT NULL,
+  value_json TEXT         NOT NULL CHECK (length(value_json) <= 65536),
   value_hash VARCHAR(71)  NOT NULL,
   expires_at BIGINT       NOT NULL,
   created_at BIGINT       NOT NULL,
@@ -36,7 +36,7 @@ WHEN typeof(NEW.expires_at) <> 'integer'
   OR typeof(NEW.updated_at) <> 'integer'
   OR NEW.subject_id IS NOT OLD.subject_id
   OR NEW.state_key IS NOT OLD.state_key
-  OR NEW.created_at IS NOT OLD.created_at
+  OR (NEW.created_at IS NOT OLD.created_at AND OLD.expires_at > NEW.updated_at)
 BEGIN
   SELECT RAISE(ABORT, 'working_state: bad type or immutable column changed');
 END;

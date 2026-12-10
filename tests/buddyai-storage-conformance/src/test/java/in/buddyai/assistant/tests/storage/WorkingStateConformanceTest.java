@@ -85,7 +85,7 @@ abstract class WorkingStateConformanceTest {
         .submit(
             tx ->
                 new Sweeper(DSL.using(tx.connection(), jooqDialect()), clock)
-                    .sweep(WORKING_STATE, WORKING_STATE.EXPIRES_AT));
+                    .sweep(Sweeper.Target.WORKING_STATE));
   }
 
   private int rows() {
@@ -216,5 +216,107 @@ abstract class WorkingStateConformanceTest {
                                     "INSERT OR REPLACE INTO working_state(subject_id,state_key,value_json,value_hash,expires_at,created_at,updated_at)"
                                         + " VALUES('owner','k','2','sha256:00',5,1,1)")))
         .hasMessageContaining("working_state");
+  }
+
+  private int exec(String sql) {
+    return queue().submit(tx -> DSL.using(tx.connection(), jooqDialect()).execute(sql));
+  }
+
+  @Test
+  void sweeperCannotBeAimedAtOtherTables() {
+    assertThat(Sweeper.Target.values()).containsExactly(Sweeper.Target.WORKING_STATE);
+    assertThat(
+            Arrays.stream(Sweeper.class.getDeclaredMethods())
+                .filter(m -> java.lang.reflect.Modifier.isPublic(m.getModifiers()))
+                .flatMap(m -> Arrays.stream(m.getParameterTypes())))
+        .doesNotContain(org.jooq.Table.class, org.jooq.Field.class);
+    exec(
+        "INSERT INTO approvals(approval_id,proposal_id,binding_json,binding_hash,state,expires_at,created_at)"
+            + " VALUES('A','P','{}','sha256:00','PENDING',1,1)");
+    sweepAt(T0);
+    int left =
+        queue()
+            .submit(
+                tx ->
+                    DSL.using(tx.connection(), jooqDialect())
+                        .fetchCount(in.buddyai.assistant.core.memory.db.Tables.APPROVALS));
+    assertThat(left).isEqualTo(1);
+  }
+
+  @Test
+  void tamperedValueFailsTheHashCheckOnRead() {
+    put(T0, "owner", "k", "{\"a\":1}", TTL);
+    exec("UPDATE working_state SET value_json = '{\"a\":2}' WHERE state_key = 'k'");
+    assertThatThrownBy(() -> get(T0, "owner", "k")).isInstanceOf(IllegalStateException.class);
+  }
+
+  @Test
+  void nonCanonicalStoredValueIsRejectedOnRead() {
+    put(T0, "owner", "k", "{\"a\":1,\"b\":2}", TTL);
+    exec("UPDATE working_state SET value_json = '{ \"b\":2, \"a\":1 }' WHERE state_key = 'k'");
+    assertThatThrownBy(() -> get(T0, "owner", "k")).isInstanceOf(RuntimeException.class);
+  }
+
+  @Test
+  void valueSizeIsCappedAt64KiBInJavaAndInTheDatabase() {
+    String ok = "\"" + "a".repeat(65536 - 2) + "\"";
+    put(T0, "owner", "ok", ok, TTL);
+    assertThat(get(T0, "owner", "ok")).isPresent();
+    String big = "\"" + "a".repeat(65536 - 1) + "\"";
+    assertThatThrownBy(() -> put(T0, "owner", "big", big, TTL))
+        .isInstanceOf(IllegalArgumentException.class);
+    String raw = "x".repeat(65537);
+    assertThatThrownBy(
+            () ->
+                exec(
+                    "INSERT INTO working_state(subject_id,state_key,value_json,value_hash,expires_at,created_at,updated_at)"
+                        + " VALUES('o','raw','"
+                        + raw
+                        + "','sha256:00',5,1,1)"))
+        .isInstanceOf(RuntimeException.class);
+  }
+
+  @Test
+  void reviveOfAnExpiredKeyResetsCreatedAt() {
+    put(T0, "owner", "k", "1", TTL);
+    Instant later = T0.plus(TTL).plusSeconds(5);
+    put(later, "owner", "k", "2", TTL);
+    assertThat(get(later, "owner", "k").orElseThrow().createdAt()).isEqualTo(later);
+    put(later.plusSeconds(1), "owner", "k", "3", TTL);
+    assertThat(get(later.plusSeconds(1), "owner", "k").orElseThrow().createdAt()).isEqualTo(later);
+  }
+
+  @Test
+  void racingPutsOnANewKeyBothSucceedOnPostgres() throws Exception {
+    if (jooqDialect() != SQLDialect.POSTGRES) {
+      return;
+    }
+    java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+    try {
+      for (int i = 0; i < 200; i++) {
+        String key = "race" + i;
+        java.util.concurrent.CyclicBarrier barrier = new java.util.concurrent.CyclicBarrier(2);
+        java.util.List<java.util.concurrent.Future<?>> fs = new java.util.ArrayList<>();
+        for (int t = 0; t < 2; t++) {
+          String v = String.valueOf(t);
+          fs.add(
+              pool.submit(
+                  () -> {
+                    try (java.sql.Connection c = runtime().writeDataSource().getConnection()) {
+                      barrier.await();
+                      new WorkingState(DSL.using(c, jooqDialect()), clock)
+                          .put("owner", key, CanonicalJson.of(v), TTL);
+                    }
+                    return null;
+                  }));
+        }
+        for (java.util.concurrent.Future<?> f : fs) {
+          f.get();
+        }
+        assertThat(get(T0, "owner", key)).isPresent();
+      }
+    } finally {
+      pool.shutdownNow();
+    }
   }
 }

@@ -4,7 +4,7 @@
 CREATE TABLE working_state (
   subject_id VARCHAR(128) NOT NULL,
   state_key  VARCHAR(128) NOT NULL,
-  value_json TEXT         NOT NULL,
+  value_json TEXT         NOT NULL CHECK (length(value_json) <= 65536),
   value_hash VARCHAR(71)  NOT NULL,
   expires_at BIGINT       NOT NULL,
   created_at BIGINT       NOT NULL,
@@ -18,8 +18,8 @@ CREATE FUNCTION working_state_update_guard() RETURNS trigger AS $$
 BEGIN
   IF NEW.subject_id IS DISTINCT FROM OLD.subject_id
      OR NEW.state_key IS DISTINCT FROM OLD.state_key
-     OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
-    RAISE EXCEPTION 'working_state: bad type or immutable column changed'
+     OR (NEW.created_at IS DISTINCT FROM OLD.created_at AND OLD.expires_at > NEW.updated_at) THEN
+    RAISE EXCEPTION 'working_state: immutable column changed'
       USING ERRCODE = 'integrity_constraint_violation';
   END IF;
   RETURN NEW;
