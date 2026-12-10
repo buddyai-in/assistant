@@ -31,14 +31,25 @@ import org.jooq.impl.DSL;
 public final class ChainVerifier {
 
   static final int PAGE_SIZE = 5_000;
-  private static final int MAX_CATCH_UP_PASSES = 100;
+  private static final int DEFAULT_MAX_PASSES = 100;
 
   private final StorageRuntime runtime;
   private final LockdownSwitch lockdown;
   private final IncidentLog incidents;
   private final SQLDialect dialect;
+  private final int maxPasses;
 
   public ChainVerifier(StorageRuntime runtime, LockdownSwitch lockdown, IncidentLog incidents) {
+    this(runtime, lockdown, incidents, DEFAULT_MAX_PASSES);
+  }
+
+  /** Test seam: the number of passes after which an unfinished verification gives up. */
+  ChainVerifier(
+      StorageRuntime runtime, LockdownSwitch lockdown, IncidentLog incidents, int maxPasses) {
+    if (maxPasses < 1) {
+      throw new IllegalArgumentException("maxPasses must be >= 1");
+    }
+    this.maxPasses = maxPasses;
     this.runtime = Objects.requireNonNull(runtime, "runtime");
     this.lockdown = Objects.requireNonNull(lockdown, "lockdown");
     this.incidents = Objects.requireNonNull(incidents, "incidents");
@@ -81,9 +92,10 @@ public final class ChainVerifier {
     long lastSeq = startSeq;
     Sha256Digest lastHash = startHash;
     long verified = 0;
+    // Head seen by the previous pass. -1 lets the first pass re-stream once.
     long previousHeadSeq = -1;
-    for (int pass = 0; pass < MAX_CATCH_UP_PASSES; pass++) {
-      long before = verified;
+    Sha256Digest previousHeadHash = null;
+    for (int pass = 0; pass < maxPasses; pass++) {
       // Stream every record after the last one verified.
       while (true) {
         Result<Record10<Long, String, String, Long, Long, String, byte[], String, String, String>> page =
@@ -112,6 +124,10 @@ public final class ChainVerifier {
             return bad;
           }
           lastHash = Sha256Digest.parse(r.value10());
+          if (seq == previousHeadSeq && previousHeadHash != null && !previousHeadHash.equals(lastHash)) {
+            return fail("HEAD_MISMATCH", seq, verified + 1, seq,
+                "head (seq " + seq + ") seen earlier does not match the record at that seq");
+          }
           lastSeq = seq;
           verified++;
         }
@@ -130,12 +146,16 @@ public final class ChainVerifier {
         return VerificationResult.ok(verified, lastSeq);
       }
       // A head ahead of what was streamed is not tampering by itself: an append may have committed
-      // after the last page was read. Re-stream while the head keeps moving or records keep
-      // arriving. A head that stays ahead of the chain with nothing new to read is a mismatch.
-      boolean progressed = verified > before;
-      boolean headMoved = headSeq != previousHeadSeq;
-      previousHeadSeq = headSeq;
-      if (headSeq > lastSeq && (progressed || headMoved)) {
+      // after the last page was read. The head and its records commit in one transaction, so once a
+      // pass has seen head H the next pass must stream up to at least H. If it streams less, the
+      // records H vouched for are gone: a mismatch, however the head moves meanwhile.
+      if (headSeq > lastSeq && previousHeadSeq <= lastSeq) {
+        previousHeadSeq = headSeq;
+        try {
+          previousHeadHash = Sha256Digest.parse(head.value2());
+        } catch (IllegalArgumentException e) {
+          previousHeadHash = null; // a malformed head is reported as a mismatch at the end
+        }
         continue;
       }
       if (headSeq < startSeq) {
@@ -150,7 +170,7 @@ public final class ChainVerifier {
     }
     // Not evidence of tampering, so no lockdown and no incident: the caller may retry.
     throw new IllegalStateException(
-        "audit chain kept growing for " + MAX_CATCH_UP_PASSES + " passes; verification not concluded");
+        "audit chain kept growing for " + maxPasses + " passes; verification not concluded");
   }
 
   private static VerificationResult checkRecord(

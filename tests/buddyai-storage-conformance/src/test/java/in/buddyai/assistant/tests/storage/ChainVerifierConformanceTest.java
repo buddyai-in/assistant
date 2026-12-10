@@ -410,6 +410,40 @@ abstract class ChainVerifierConformanceTest {
     assertThat(incidentFile()).doesNotExist();
   }
 
+  @Test
+  @Timeout(240)
+  void aDeletedTailIsReportedEvenWhileTheHeadKeepsMoving() throws Exception {
+    appendEvents(N);
+    tamper("DELETE FROM audit_events WHERE seq = " + N);
+    var stop = new java.util.concurrent.atomic.AtomicBoolean();
+    var failure = new java.util.concurrent.atomic.AtomicReference<Throwable>();
+    Thread mover =
+        Thread.ofPlatform()
+            .start(
+                () -> {
+                  try (Connection c = runtime().writeDataSource().getConnection();
+                      Statement st = c.createStatement()) {
+                    while (!stop.get()) {
+                      st.executeUpdate("UPDATE audit_chain_head SET seq = seq + 1 WHERE id = 1");
+                    }
+                  } catch (Throwable e) {
+                    failure.set(e);
+                  }
+                });
+    try {
+      for (int i = 0; i < 20; i++) {
+        VerificationResult r = verifier.verifyFull();
+        assertThat(r.ok()).as("run " + i).isFalse();
+        assertThat(r.kind()).as("run " + i).isEqualTo("HEAD_MISMATCH");
+      }
+    } finally {
+      stop.set(true);
+      mover.join();
+    }
+    assertThat(failure.get()).isNull();
+    assertThat(lockdown.isLockedDown()).isTrue();
+  }
+
   // ---- helpers ----
 
   private static final String INSERT =
