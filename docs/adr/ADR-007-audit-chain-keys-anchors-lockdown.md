@@ -123,3 +123,21 @@ Review of `docs/specs/audit-spec.md` and `audit-golden.json` on branch `core-pla
 ### Sign-off line for audit-spec (paste once required changes R1–R9 in the review are merged)
 
 `Signed off by: architect (ADR-007 Amendment 1, ADR-008 Amendment 1)  Date: 2026-12-10`
+
+## Amendment 2 (2026-12-10): `correlationId` lives in the encrypted payload
+
+Raised by dev-audit on CP-P1-29: §3 lists `correlationId` on `AuditEntry`, but audit-spec has no header member or column for it.
+
+**Ruling: option (a).** The correlation id is stored only inside the encrypted payload. The header, the `audit_events` columns, the migrations and the golden vectors do not change. A header or column (option b) and dropping it (option c) are rejected.
+
+Reasons:
+- **Forget.** A correlation id links a trigger, its plan, its approval and its execution, and those records often have different subjects (owner and another person). A cleartext id would keep a forgotten person's records linkable to the owner's records after their key is destroyed. Inside the payload, the link goes away with the key. This is the same reason the header has no subject id (§1).
+- **Querying.** The audit chain is evidence, not the index. The P3 activity log decrypts the payloads it shows anyway, so it groups by correlation id after decrypting, over a bounded time or `seq` window. Live lookups by correlation id (the orchestrator's plan and approval state) use the orchestrator's own operational tables, not the audit log.
+- **Needed in P3.** Dropping it would make P3 add it back later with a migration.
+
+Binding rules (audit-spec §2 is updated to match):
+1. `AuditEntry` has the component `@Nullable Ulid correlationId` (`in.buddyai.assistant.common.id.Ulid`), as §3 already shows. `null` means the event has no flow.
+2. The payload must be a JSON object. The producer's payload must not contain a top-level member `correlationId`; if it does, `append` throws `IllegalArgumentException` and nothing is written.
+3. Order in `append`: redact `NEVER_LOG` pointers against the producer's payload; then, if `correlationId` is not null, add the top-level member `"correlationId":"<ULID>"`; then JCS, check the 16 KiB limit, and encrypt. A pointer cannot target `/correlationId`, because it would match nothing and is rejected under Amendment 1 ruling 5.
+4. When `correlationId` is null, the member is absent (not `null`).
+5. Decrypting a record gives back the correlation id from the payload. A record whose key is destroyed has none.

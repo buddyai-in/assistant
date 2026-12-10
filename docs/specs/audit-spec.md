@@ -6,7 +6,7 @@ Golden vectors: `core/buddyai-core-audit/src/test/resources/golden/audit-golden.
 
 **Architect sign-off (ADR-004 choice 7):** `Signed off by: architect (ADR-007 Amendment 1, ADR-008 Amendment 1)  Date: 2026-12-10`
 
-Rulings in ADR-007 Amendment 1 and ADR-008 Amendment 1 bind this spec; where the spec differs, the amendment wins.
+Rulings in ADR-007 Amendments 1 and 2 and ADR-008 Amendment 1 bind this spec; where the spec differs, the amendment wins.
 
 All hashing over JSON uses RFC 8785 JCS (`buddyai-common` `Jcs`/`CanonicalJson`, CLAUDE.md rule 3). Digest text form is `sha256:<64 lowercase hex>` (`Sha256Digest`); `hmac-sha256:<hex>` values are lowercase hex too. Uppercase hex is rejected when parsing. Integers are JSON integers (epoch millis fit in 2^53).
 
@@ -37,6 +37,7 @@ All hashing over JSON uses RFC 8785 JCS (`buddyai-common` `Jcs`/`CanonicalJson`,
 - **Payload cipher:** AES-256-GCM, fresh random 96-bit nonce per record, 128-bit tag. Stored bytes: `nonce ‖ ciphertext ‖ tag`.
 - **Payload AAD:** UTF-8 of JCS `{"eventId","eventType","keyId","seq","v":1}` (members sorted by JCS). A swapped AAD or modified ciphertext fails with `AEADBadTagException`.
 - **Plaintext:** JCS bytes of the payload object, at most **16 KiB** after redaction. Metadata only (ids, hashes, states); no message bodies.
+- **Correlation id (ADR-007 Amendment 2):** `AuditEntry.correlationId` (`@Nullable Ulid`) is stored only inside the encrypted payload, never in the header or a column. The payload must be a JSON object without a top-level `correlationId` member, else `IllegalArgumentException` and nothing is written. Order: redact, then add `"correlationId":"<ULID>"` when not null (absent when null), then JCS, the 16 KiB check, and encryption.
 - **KEK wrap AAD:** JCS `{"keyId","subjectId","v":1}`. SPI `KeyEncryptionKeyProvider` (package `...core.audit.spi`) exactly as in ADR-007 §2. P1 ships only an in-memory test provider (test scope). No KEK from file, env or config.
 - **`NEVER_LOG` redaction** (before encryption). The producer names fields as RFC 6901 JSON Pointers. Each named value is replaced by `{"redacted":"NEVER_LOG","hmac":"hmac-sha256:<hex>"}`.
   - `redactKey = HKDF-SHA256(IKM = DEK, salt = 32 zero bytes (RFC 5869 section 2.2: an absent salt is HashLen zero bytes, so "no salt" and this are the same), info = UTF-8 "buddyai/audit/redact/v1", L = 32)` (RFC 5869: `PRK = HMAC(salt, IKM)`, `T(1) = HMAC(PRK, info ‖ 0x01)`).
