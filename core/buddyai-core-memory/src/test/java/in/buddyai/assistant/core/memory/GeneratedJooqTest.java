@@ -43,6 +43,12 @@ class GeneratedJooqTest {
     assertThat(Tables.class.getDeclaredFields())
         .extracting(java.lang.reflect.Field::getName)
         .containsExactlyInAnyOrder(
-            "MEMORY_CHUNKS", "ENTITIES", "RELATIONS", "FACTS", "FACT_VERSIONS", "FACT_PROPOSALS");
+            "MEMORY_CHUNKS",
+            "ENTITIES",
+            "RELATIONS",
+            "FACTS",
+            "FACT_VERSIONS",
+            "FACT_PROPOSALS",
+            "APPROVALS");
   }
 }
