@@ -30,13 +30,18 @@ BEGIN
   SELECT RAISE(ABORT, 'working_state: bad type or duplicate key');
 END;
 
+-- created_at may change only on a revival of an expired row, which stamps both created_at and
+-- updated_at with the same now (>= expiry, never before the old updated_at).
 CREATE TRIGGER working_state_update_guard BEFORE UPDATE ON working_state
 WHEN typeof(NEW.expires_at) <> 'integer'
   OR typeof(NEW.created_at) <> 'integer'
   OR typeof(NEW.updated_at) <> 'integer'
   OR NEW.subject_id IS NOT OLD.subject_id
   OR NEW.state_key IS NOT OLD.state_key
-  OR (NEW.created_at IS NOT OLD.created_at AND OLD.expires_at > NEW.updated_at)
+  OR (NEW.created_at IS NOT OLD.created_at
+      AND NOT (OLD.expires_at <= NEW.updated_at
+               AND NEW.created_at = NEW.updated_at
+               AND NEW.updated_at >= OLD.updated_at))
 BEGIN
   SELECT RAISE(ABORT, 'working_state: bad type or immutable column changed');
 END;

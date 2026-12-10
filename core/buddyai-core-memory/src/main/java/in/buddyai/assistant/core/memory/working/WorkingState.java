@@ -12,6 +12,8 @@ import java.util.Objects;
 import java.util.Optional;
 import org.jooq.DSLContext;
 import org.jooq.Record;
+import org.jooq.SQLDialect;
+import org.jooq.impl.DSL;
 
 /**
  * Short-lived scratch state per subject with a TTL. All times come from the injected {@link Clock}:
@@ -22,7 +24,10 @@ import org.jooq.Record;
  */
 public final class WorkingState {
 
-  /** Maximum length of the canonical JSON value, in characters (mirrors the table CHECK). */
+  /**
+   * Maximum length of the canonical JSON value in UTF-16 code units ({@code String.length()}), not
+   * bytes. The table CHECK counts code points, so Java is at least as strict as the database.
+   */
   public static final int MAX_VALUE_CHARS = 65536;
 
   /** A live entry. {@code valueHash} is SHA-256 of the canonical JSON (RFC 8785). */
@@ -64,7 +69,7 @@ public final class WorkingState {
     // PostgreSQL two writers can race on a new key: the loser's INSERT does nothing (ON CONFLICT,
     // no aborted transaction) and the UPDATE is retried once against the winner's committed row.
     if (update(subjectId, key, value, hash, expires, now) == 0) {
-      boolean postgres = dsl.dialect().family() == org.jooq.SQLDialect.POSTGRES;
+      boolean postgres = dsl.dialect().family() == SQLDialect.POSTGRES;
       var insert =
           dsl.insertInto(WORKING_STATE)
               .set(WORKING_STATE.SUBJECT_ID, subjectId)
@@ -93,7 +98,7 @@ public final class WorkingState {
         .set(WORKING_STATE.VALUE_HASH, hash)
         .set(
             WORKING_STATE.CREATED_AT,
-            org.jooq.impl.DSL.when(WORKING_STATE.EXPIRES_AT.le(now), org.jooq.impl.DSL.val(now))
+            DSL.when(WORKING_STATE.EXPIRES_AT.le(now), DSL.val(now))
                 .otherwise(WORKING_STATE.CREATED_AT))
         .set(WORKING_STATE.EXPIRES_AT, expires)
         .set(WORKING_STATE.UPDATED_AT, now)

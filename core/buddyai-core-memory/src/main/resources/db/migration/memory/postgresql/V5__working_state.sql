@@ -18,7 +18,10 @@ CREATE FUNCTION working_state_update_guard() RETURNS trigger AS $$
 BEGIN
   IF NEW.subject_id IS DISTINCT FROM OLD.subject_id
      OR NEW.state_key IS DISTINCT FROM OLD.state_key
-     OR (NEW.created_at IS DISTINCT FROM OLD.created_at AND OLD.expires_at > NEW.updated_at) THEN
+     OR (NEW.created_at IS DISTINCT FROM OLD.created_at
+         AND NOT (OLD.expires_at <= NEW.updated_at
+                  AND NEW.created_at = NEW.updated_at
+                  AND NEW.updated_at >= OLD.updated_at)) THEN
     RAISE EXCEPTION 'working_state: immutable column changed'
       USING ERRCODE = 'integrity_constraint_violation';
   END IF;

@@ -258,7 +258,7 @@ abstract class WorkingStateConformanceTest {
   }
 
   @Test
-  void valueSizeIsCappedAt64KiBInJavaAndInTheDatabase() {
+  void valueSizeIsCappedAt65536CharsInJavaAndInTheDatabase() {
     String ok = "\"" + "a".repeat(65536 - 2) + "\"";
     put(T0, "owner", "ok", ok, TTL);
     assertThat(get(T0, "owner", "ok")).isPresent();
@@ -287,6 +287,47 @@ abstract class WorkingStateConformanceTest {
   }
 
   @Test
+  void rawSqlCannotChangeImmutableColumnsOfALiveRow() {
+    put(T0, "owner", "k", "1", TTL); // live: expires_at > updated_at
+    assertThatThrownBy(
+            () -> exec("UPDATE working_state SET created_at = created_at - 1 WHERE state_key = 'k'"))
+        .isInstanceOf(RuntimeException.class);
+    assertThatThrownBy(
+            () -> exec("UPDATE working_state SET subject_id = 'other' WHERE state_key = 'k'"))
+        .isInstanceOf(RuntimeException.class);
+    assertThatThrownBy(
+            () -> exec("UPDATE working_state SET state_key = 'k2' WHERE state_key = 'k'"))
+        .isInstanceOf(RuntimeException.class);
+    Entry e = get(T0, "owner", "k").orElseThrow();
+    assertThat(e.createdAt()).isEqualTo(T0);
+  }
+
+  @Test
+  void rawRevivalMustStampCreatedAtAndUpdatedAtTogether() {
+    put(T0, "owner", "k", "1", TTL);
+    long expires = T0.plus(TTL).toEpochMilli();
+    // created_at differs from updated_at although updated_at is past expiry: not a revival.
+    assertThatThrownBy(
+            () ->
+                exec(
+                    "UPDATE working_state SET created_at = "
+                        + (expires - 5)
+                        + ", updated_at = "
+                        + (expires + 1)
+                        + " WHERE state_key = 'k'"))
+        .isInstanceOf(RuntimeException.class);
+    // A genuine revival stamps both with now (at or past expiry) and is accepted.
+    assertThat(
+            exec(
+                "UPDATE working_state SET created_at = "
+                    + (expires + 1)
+                    + ", updated_at = "
+                    + (expires + 1)
+                    + " WHERE state_key = 'k'"))
+        .isEqualTo(1);
+  }
+
+  @Test
   void racingPutsOnANewKeyBothSucceedOnPostgres() throws Exception {
     if (jooqDialect() != SQLDialect.POSTGRES) {
       return;
@@ -303,9 +344,14 @@ abstract class WorkingStateConformanceTest {
               pool.submit(
                   () -> {
                     try (java.sql.Connection c = runtime().writeDataSource().getConnection()) {
+                      // Explicit transaction: the loser of the race must not abort the caller's tx.
+                      c.setAutoCommit(false);
+                      org.jooq.DSLContext d = DSL.using(c, jooqDialect());
+                      d.fetchCount(WORKING_STATE);
                       barrier.await();
-                      new WorkingState(DSL.using(c, jooqDialect()), clock)
-                          .put("owner", key, CanonicalJson.of(v), TTL);
+                      new WorkingState(d, clock).put("owner", key, CanonicalJson.of(v), TTL);
+                      d.fetchCount(WORKING_STATE); // would fail with "transaction is aborted"
+                      c.commit();
                     }
                     return null;
                   }));

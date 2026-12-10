@@ -5,9 +5,11 @@ import java.util.Objects;
 import org.jooq.DSLContext;
 import org.jooq.Field;
 import org.jooq.Table;
+import in.buddyai.assistant.core.memory.db.Tables;
 
 /**
- * Deletes rows whose expiry has passed. Generic over any table with a BIGINT epoch-millis expiry
+ * Deletes rows whose expiry has passed, from a closed allowlist of tables ({@link Target}); a caller
+ * cannot name an arbitrary table or column. Each allowlisted table has a BIGINT epoch-millis expiry
  * column; "expired" means {@code expires_at <= now}, the same boundary reads use to hide the row. The
  * time comes from the injected {@link Clock}, never from a caller. Physical erasure on SQLite relies
  * on {@code secure_delete}.
@@ -32,8 +34,8 @@ public final class Sweeper {
     Objects.requireNonNull(target, "target");
     return switch (target) {
       case WORKING_STATE ->
-          sweep(in.buddyai.assistant.core.memory.db.Tables.WORKING_STATE,
-              in.buddyai.assistant.core.memory.db.Tables.WORKING_STATE.EXPIRES_AT);
+          sweep(Tables.WORKING_STATE,
+              Tables.WORKING_STATE.EXPIRES_AT);
     };
   }
 
