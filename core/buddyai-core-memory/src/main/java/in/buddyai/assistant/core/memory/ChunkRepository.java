@@ -51,8 +51,8 @@ public final class ChunkRepository {
   }
 
   /**
-   * Deletes the row and its vector in the same unit of work (PostgreSQL has no FK cascade to the
-   * vector table) and returns the number of chunk rows removed (0 or 1).
+   * Deletes the row, its vector and its text-index entry in the same unit of work (PostgreSQL has
+   * no FK cascade to the vector table, and the FTS5 table is virtual) and returns the number of chunk rows removed (0 or 1).
    */
   public int delete(String id) {
     Objects.requireNonNull(id, "id");
@@ -60,6 +60,7 @@ public final class ChunkRepository {
         cfg -> {
           DSLContext tx = cfg.dsl();
           new VectorIndex(tx).delete(id);
+          new TextIndex(tx).delete(id);
           return tx.deleteFrom(MEMORY_CHUNKS).where(MEMORY_CHUNKS.ID.eq(id)).execute();
         });
   }
