@@ -83,7 +83,7 @@ public final class FactService {
           if (min == TrustLevel.UNTRUSTED_EXTERNAL) {
             return propose(tx, subjectId, entityId, predicate, value, min, basis);
           }
-          return writeCanonical(tx, subjectId, entityId, predicate, value, min, basis);
+          return writeCanonical(tx, subjectId, entityId, predicate, value, min, basis, null);
         });
   }
 
@@ -111,18 +111,18 @@ public final class FactService {
           lock(tx, subjectId, fact.get(FACTS.ENTITY_ID).trim(), fact.get(FACTS.PREDICATE));
           FactVersion cur = current(tx, factId).orElseThrow();
           if (!cur.retracted()) {
-            appendVersion(tx, factId, cur, cur.value(), min, basis, true);
+            appendVersion(tx, factId, cur, cur.value(), min, basis, true, null);
           }
         });
   }
 
   /**
    * Owner decision on a proposal. Only a {@code TRUSTED_USER} provenance from an authenticated owner surface
-   * ({@code surface:} source) may decide; anything else throws. Accepting writes a {@code TRUSTED_USER} version (new
-   * owner provenance, ADR-002 T2). Returns the canonical result when accepted; empty when the
-   * proposal was rejected, is unknown for this subject, or was already decided (0 rows affected).
+   * ({@code surface:} source) may decide; anything else throws. Accepting <em>always</em> appends a
+   * {@code TRUSTED_USER} version that references the proposal, even when the value is unchanged,
+   * because the owner's confirmation is new provenance (ADR-002 T2). Deciding twice affects 0 rows.
    */
-  public Optional<WriteResult> decide(
+  public DecisionResult decide(
       String subjectId, String proposalId, Provenance owner, boolean accept) {
     Objects.requireNonNull(subjectId, "subjectId");
     Objects.requireNonNull(proposalId, "proposalId");
@@ -143,7 +143,7 @@ public final class FactService {
                           .and(FACT_PROPOSALS.SUBJECT_ID.eq(subjectId)))
                   .fetchOne();
           if (p == null) {
-            return Optional.<WriteResult>empty();
+            return new DecisionResult.NotFound();
           }
           int rows =
               tx.update(FACT_PROPOSALS)
@@ -155,10 +155,13 @@ public final class FactService {
                           .eq(proposalId)
                           .and(FACT_PROPOSALS.STATUS.eq("PENDING")))
                   .execute();
-          if (rows == 0 || !accept) {
-            return Optional.<WriteResult>empty();
+          if (rows == 0) {
+            return new DecisionResult.AlreadyDecided();
           }
-          return Optional.<WriteResult>of(
+          if (!accept) {
+            return new DecisionResult.Rejected();
+          }
+          return new DecisionResult.Accepted(
               writeCanonical(
                   tx,
                   subjectId,
@@ -166,7 +169,8 @@ public final class FactService {
                   p.get(FACT_PROPOSALS.PREDICATE),
                   p.get(FACT_PROPOSALS.VALUE),
                   TrustLevel.TRUSTED_USER,
-                  owner));
+                  owner,
+                  proposalId));
         });
   }
 
@@ -240,14 +244,15 @@ public final class FactService {
     return new WriteResult.Proposed(id);
   }
 
-  private WriteResult writeCanonical(
+  private WriteResult.Canonical writeCanonical(
       DSLContext tx,
       String subjectId,
       String entityId,
       String predicate,
       String value,
       TrustLevel trust,
-      Provenance basis) {
+      Provenance basis,
+      String proposalId) {
     requireEntity(tx, subjectId, entityId);
     lock(tx, subjectId, entityId, predicate);
     String factId =
@@ -274,14 +279,14 @@ public final class FactService {
           .set(FACTS.CURRENT_VERSION, 1L)
           .set(FACTS.CREATED_AT, now)
           .execute();
-      insertVersion(tx, factId, 1L, value, trust, basis, now, false, now);
+      insertVersion(tx, factId, 1L, value, trust, basis, now, false, now, proposalId);
       return new WriteResult.Canonical(factId, 1L);
     }
     FactVersion cur = current(tx, factId).orElseThrow();
-    if (!cur.retracted() && cur.value().equals(value)) {
+    if (proposalId == null && !cur.retracted() && cur.value().equals(value)) {
       return new WriteResult.Canonical(factId, cur.version());
     }
-    long v = appendVersion(tx, factId, cur, value, trust, basis, false);
+    long v = appendVersion(tx, factId, cur, value, trust, basis, false, proposalId);
     return new WriteResult.Canonical(factId, v);
   }
 
@@ -293,11 +298,12 @@ public final class FactService {
       String value,
       TrustLevel trust,
       Provenance basis,
-      boolean retracted) {
+      boolean retracted,
+      String proposalId) {
     long now = clock.instant().toEpochMilli();
     long validFrom = Math.max(now, cur.validFrom().toEpochMilli() + 1);
     long next = cur.version() + 1;
-    insertVersion(tx, factId, next, value, trust, basis, validFrom, retracted, now);
+    insertVersion(tx, factId, next, value, trust, basis, validFrom, retracted, now, proposalId);
     int moved =
         tx.update(FACTS)
             .set(FACTS.CURRENT_VERSION, next)
@@ -318,7 +324,8 @@ public final class FactService {
       Provenance basis,
       long validFrom,
       boolean retracted,
-      long now) {
+      long now,
+      String proposalId) {
     tx.insertInto(FACT_VERSIONS)
         .set(FACT_VERSIONS.FACT_ID, factId)
         .set(FACT_VERSIONS.VERSION, version)
@@ -329,6 +336,7 @@ public final class FactService {
         .set(FACT_VERSIONS.VALID_FROM, validFrom)
         .set(FACT_VERSIONS.RETRACTED, retracted)
         .set(FACT_VERSIONS.CREATED_AT, now)
+        .set(FACT_VERSIONS.PROPOSAL_ID, proposalId)
         .execute();
   }
 
@@ -369,7 +377,8 @@ public final class FactService {
         Optional.ofNullable(r.get(FACT_VERSIONS.ORIGIN_EVENT_ID)).map(String::trim),
         Instant.ofEpochMilli(r.get(FACT_VERSIONS.VALID_FROM)),
         Optional.ofNullable(validUntil).map(Instant::ofEpochMilli),
-        Boolean.TRUE.equals(r.get(FACT_VERSIONS.RETRACTED)));
+        Boolean.TRUE.equals(r.get(FACT_VERSIONS.RETRACTED)),
+        Optional.ofNullable(r.get(FACT_VERSIONS.PROPOSAL_ID)).map(String::trim));
   }
 
   private static void requireEntity(DSLContext tx, String subjectId, String entityId) {
