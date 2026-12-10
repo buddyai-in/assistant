@@ -6,6 +6,7 @@ import in.buddyai.assistant.common.hash.Sha256Digest;
 import in.buddyai.assistant.common.id.Ulid;
 import in.buddyai.assistant.contracts.approval.ApprovalRequest;
 import in.buddyai.assistant.contracts.approval.ApprovalState;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
@@ -14,8 +15,7 @@ import org.jooq.Record;
 
 /**
  * Hash-bound, single-use approvals (ADR-003). Every transition is one conditional UPDATE, so the
- * outcome does not depend on a read; the caller supplies {@code now} so callers and tests share one
- * clock. It works on the {@link DSLContext} it is given: the caller decides the transaction (on
+ * outcome does not depend on a read; it reads the injected server {@link Clock}. It works on the {@link DSLContext} it is given: the caller decides the transaction (on
  * SQLite the writer-queue unit of work, on PostgreSQL a pooled transaction), and the same statement
  * shape is correct on both. Requests are never mutated: an edited proposal is a new approval.
  */
@@ -44,9 +44,15 @@ public final class ApprovalStore {
       Instant consumedAt) {}
 
   private final DSLContext dsl;
+  private final Clock clock;
 
-  public ApprovalStore(DSLContext dsl) {
+  /**
+   * @param clock the server clock (ADR-003 rule 5). Expiry is always judged against it, never against
+   *     a time a caller supplies, so a caller cannot extend an approval's life.
+   */
+  public ApprovalStore(DSLContext dsl, Clock clock) {
     this.dsl = Objects.requireNonNull(dsl, "dsl");
+    this.clock = Objects.requireNonNull(clock, "clock");
   }
 
   /** Stores a new PENDING approval; a duplicate id fails with a {@code DataAccessException}. */
@@ -64,9 +70,9 @@ public final class ApprovalStore {
   }
 
   /** PENDING to GRANTED while not expired ({@code expires_at > now}). True if a row moved. */
-  public boolean grant(Ulid approvalId, Instant now) {
+  public boolean grant(Ulid approvalId) {
     Objects.requireNonNull(approvalId, "approvalId");
-    long t = Objects.requireNonNull(now, "now").toEpochMilli();
+    long t = clock.millis();
     return dsl.update(APPROVALS)
             .set(APPROVALS.STATE, ApprovalState.GRANTED.name())
             .set(APPROVALS.DECIDED_AT, t)
@@ -78,30 +84,30 @@ public final class ApprovalStore {
   }
 
   /** PENDING to DENIED (terminal). */
-  public boolean deny(Ulid approvalId, Instant now) {
-    return closePending(approvalId, now, ApprovalState.DENIED);
+  public boolean deny(Ulid approvalId) {
+    return close(approvalId, ApprovalState.DENIED, ApprovalState.PENDING);
   }
 
-  /** PENDING to WITHDRAWN (terminal). */
-  public boolean withdraw(Ulid approvalId, Instant now) {
-    return closePending(approvalId, now, ApprovalState.WITHDRAWN);
+  /** PENDING or GRANTED to WITHDRAWN (terminal): a granted approval can be taken back before use. */
+  public boolean withdraw(Ulid approvalId) {
+    return close(approvalId, ApprovalState.WITHDRAWN, ApprovalState.PENDING, ApprovalState.GRANTED);
   }
 
-  private boolean closePending(Ulid approvalId, Instant now, ApprovalState target) {
+  private boolean close(Ulid approvalId, ApprovalState target, ApprovalState... from) {
     Objects.requireNonNull(approvalId, "approvalId");
-    long t = Objects.requireNonNull(now, "now").toEpochMilli();
+    long t = clock.millis();
     return dsl.update(APPROVALS)
             .set(APPROVALS.STATE, target.name())
             .set(APPROVALS.DECIDED_AT, t)
             .where(APPROVALS.APPROVAL_ID.eq(approvalId.value()))
-            .and(APPROVALS.STATE.eq(ApprovalState.PENDING.name()))
+            .and(APPROVALS.STATE.in(java.util.Arrays.stream(from).map(Enum::name).toList()))
             .execute()
         == 1;
   }
 
   /** Moves every PENDING or GRANTED approval with {@code expires_at <= now} to EXPIRED; returns the count. */
-  public int expireDue(Instant now) {
-    long t = Objects.requireNonNull(now, "now").toEpochMilli();
+  public int expireDue() {
+    long t = clock.millis();
     return dsl.update(APPROVALS)
         .set(APPROVALS.STATE, ApprovalState.EXPIRED.name())
         .where(APPROVALS.STATE.in(ApprovalState.PENDING.name(), ApprovalState.GRANTED.name()))
@@ -116,10 +122,10 @@ public final class ApprovalStore {
    * concurrent change cannot slip in) decides: exactly one concurrent caller gets {@link
    * ConsumeOutcome#CONSUMED}.
    */
-  public ConsumeOutcome consume(Ulid approvalId, Sha256Digest presentedHash, Instant now) {
+  public ConsumeOutcome consume(Ulid approvalId, Sha256Digest presentedHash) {
     Objects.requireNonNull(approvalId, "approvalId");
     Objects.requireNonNull(presentedHash, "presentedHash");
-    long t = Objects.requireNonNull(now, "now").toEpochMilli();
+    long t = clock.millis();
     String stored =
         dsl.select(APPROVALS.BINDING_HASH)
             .from(APPROVALS)

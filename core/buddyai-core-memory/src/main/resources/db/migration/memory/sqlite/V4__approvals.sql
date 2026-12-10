@@ -49,7 +49,7 @@ WHEN typeof(NEW.expires_at) <> 'integer'
   OR NEW.created_at IS NOT OLD.created_at
   OR OLD.state IN ('CONSUMED', 'DENIED', 'EXPIRED', 'WITHDRAWN')
   OR (OLD.state = 'PENDING' AND NEW.state NOT IN ('PENDING', 'GRANTED', 'DENIED', 'WITHDRAWN', 'EXPIRED'))
-  OR (OLD.state = 'GRANTED' AND NEW.state NOT IN ('GRANTED', 'CONSUMED', 'EXPIRED'))
+  OR (OLD.state = 'GRANTED' AND NEW.state NOT IN ('GRANTED', 'CONSUMED', 'EXPIRED', 'WITHDRAWN'))
 BEGIN
   SELECT RAISE(ABORT, 'approvals: immutable binding or illegal state transition');
 END;

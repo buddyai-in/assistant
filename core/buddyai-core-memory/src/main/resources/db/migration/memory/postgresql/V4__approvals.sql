@@ -27,7 +27,7 @@ BEGIN
      OR NEW.created_at IS DISTINCT FROM OLD.created_at
      OR OLD.state IN ('CONSUMED', 'DENIED', 'EXPIRED', 'WITHDRAWN')
      OR (OLD.state = 'PENDING' AND NEW.state NOT IN ('PENDING', 'GRANTED', 'DENIED', 'WITHDRAWN', 'EXPIRED'))
-     OR (OLD.state = 'GRANTED' AND NEW.state NOT IN ('GRANTED', 'CONSUMED', 'EXPIRED')) THEN
+     OR (OLD.state = 'GRANTED' AND NEW.state NOT IN ('GRANTED', 'CONSUMED', 'EXPIRED', 'WITHDRAWN')) THEN
     RAISE EXCEPTION 'approvals: immutable binding or illegal state transition'
       USING ERRCODE = 'integrity_constraint_violation';
   END IF;

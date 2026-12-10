@@ -29,6 +29,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.time.Clock;
+import java.time.ZoneOffset;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -39,6 +40,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import org.jooq.SQLDialect;
 import org.jooq.impl.DSL;
@@ -100,8 +102,48 @@ abstract class ApprovalStoreConformanceTest {
         T0);
   }
 
+  /** The server clock under test; tests move it, the store only reads it (ADR-003 rule 5). */
+  private final AtomicReference<Instant> now = new AtomicReference<>(T0);
+
+  private final Clock clock =
+      new Clock() {
+        @Override
+        public ZoneOffset getZone() {
+          return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(java.time.ZoneId zone) {
+          return this;
+        }
+
+        @Override
+        public Instant instant() {
+          return now.get();
+        }
+      };
+
   <T> T write(Function<ApprovalStore, T> f) {
-    return queue().submit(tx -> f.apply(new ApprovalStore(DSL.using(tx.connection(), jooqDialect()))));
+    return queue()
+        .submit(tx -> f.apply(new ApprovalStore(DSL.using(tx.connection(), jooqDialect()), clock)));
+  }
+
+  /** Runs {@code f} with the clock set to {@code at}. Concurrent callers must use the same instant. */
+  private <T> T writeAt(Instant at, Function<ApprovalStore, T> f) {
+    now.set(at);
+    return write(f);
+  }
+
+  private boolean flagAt(Instant at, Function<ApprovalStore, Boolean> f) {
+    return writeAt(at, f);
+  }
+
+  private int countAt(Instant at, Function<ApprovalStore, Integer> f) {
+    return writeAt(at, f);
+  }
+
+  private ConsumeOutcome outcomeAt(Instant at, Function<ApprovalStore, ConsumeOutcome> f) {
+    return writeAt(at, f);
   }
 
   // Typed wrappers: a bare generic write(...) inside assertThat(...) is ambiguous for the compiler.
@@ -136,7 +178,7 @@ abstract class ApprovalStoreConformanceTest {
   private ApprovalRequest granted() {
     ApprovalRequest r = request();
     create(r);
-    assertThat(flag(s -> s.grant(r.approvalId(), T0.plusSeconds(1)))).isTrue();
+    assertThat(flagAt(T0.plusSeconds(1), s -> s.grant(r.approvalId()))).isTrue();
     return r;
   }
 
@@ -145,7 +187,7 @@ abstract class ApprovalStoreConformanceTest {
   }
 
   private ConsumeOutcome consume(ApprovalRequest r, Instant now) {
-    return write(s -> s.consume(r.approvalId(), r.bindingHash(), now));
+    return writeAt(now, s -> s.consume(r.approvalId(), r.bindingHash()));
   }
 
   @Test
@@ -184,7 +226,7 @@ abstract class ApprovalStoreConformanceTest {
   void hashMismatchFailsClosedAndDoesNotConsume() {
     ApprovalRequest r = granted();
     Sha256Digest other = Sha256Digest.parse("sha256:" + "00".repeat(32));
-    assertThat(outcome(s -> s.consume(r.approvalId(), other, T0.plusSeconds(10))))
+    assertThat(outcomeAt(T0.plusSeconds(10), s -> s.consume(r.approvalId(), other)))
         .isEqualTo(ConsumeOutcome.HASH_MISMATCH);
     assertThat(state(r)).isEqualTo(ApprovalState.GRANTED);
     assertThat(consume(r, T0.plusSeconds(10))).isEqualTo(ConsumeOutcome.CONSUMED);
@@ -193,7 +235,7 @@ abstract class ApprovalStoreConformanceTest {
   @Test
   void unknownApprovalIsNotConsumable() {
     assertThat(
-            outcome(s -> s.consume(Ulid.next(Clock.systemUTC(), RANDOM), request().bindingHash(), T0)))
+            outcomeAt(T0, s -> s.consume(Ulid.next(Clock.systemUTC(), RANDOM), request().bindingHash())))
         .isEqualTo(ConsumeOutcome.NOT_CONSUMABLE);
   }
 
@@ -212,7 +254,7 @@ abstract class ApprovalStoreConformanceTest {
   void grantAtOrAfterExpiryIsRefused() {
     ApprovalRequest r = request();
     create(r);
-    assertThat(flag(s -> s.grant(r.approvalId(), EXPIRES))).isFalse();
+    assertThat(flagAt(EXPIRES, s -> s.grant(r.approvalId()))).isFalse();
     assertThat(state(r)).isEqualTo(ApprovalState.PENDING);
   }
 
@@ -225,9 +267,9 @@ abstract class ApprovalStoreConformanceTest {
     create(pending);
     create(denied);
     create(withdrawn);
-    assertThat(flag(s -> s.deny(denied.approvalId(), T0.plusSeconds(1)))).isTrue();
-    assertThat(flag(s -> s.withdraw(withdrawn.approvalId(), T0.plusSeconds(1)))).isTrue();
-    assertThat(count(s -> s.expireDue(EXPIRES))).isGreaterThanOrEqualTo(1);
+    assertThat(flagAt(T0.plusSeconds(1), s -> s.deny(denied.approvalId()))).isTrue();
+    assertThat(flagAt(T0.plusSeconds(1), s -> s.withdraw(withdrawn.approvalId()))).isTrue();
+    assertThat(countAt(EXPIRES, s -> s.expireDue())).isGreaterThanOrEqualTo(1);
     assertThat(state(expired)).isEqualTo(ApprovalState.EXPIRED);
 
     // `pending` is overdue too and was expired above; use a fresh row to cover PENDING itself.
@@ -246,12 +288,30 @@ abstract class ApprovalStoreConformanceTest {
   }
 
   @Test
+  void grantedApprovalCanBeWithdrawnAndThenCannotBeConsumed() {
+    ApprovalRequest r = granted();
+    assertThat(flagAt(T0.plusSeconds(2), s -> s.withdraw(r.approvalId()))).isTrue();
+    assertThat(state(r)).isEqualTo(ApprovalState.WITHDRAWN);
+    assertThat(consume(r, T0.plusSeconds(3))).isEqualTo(ConsumeOutcome.NOT_CONSUMABLE);
+    assertThat(consumedAt(r)).isNull();
+    assertThat(flagAt(T0.plusSeconds(4), s -> s.withdraw(r.approvalId()))).isFalse();
+  }
+
+  @Test
+  void databaseAllowsGrantedToWithdrawnButNotBackToPending() throws Exception {
+    ApprovalRequest r = granted();
+    assertThatThrownBy(() -> rawUpdate("state = 'PENDING'", r)).isInstanceOf(SQLException.class);
+    rawUpdate("state = 'WITHDRAWN'", r);
+    assertThat(state(r)).isEqualTo(ApprovalState.WITHDRAWN);
+  }
+
+  @Test
   void expireDueMovesOnlyOpenOverdueRows() {
     ApprovalRequest consumed = granted();
     ApprovalRequest open = granted();
     assertThat(consume(consumed, T0.plusSeconds(5))).isEqualTo(ConsumeOutcome.CONSUMED);
-    assertThat(count(s -> s.expireDue(EXPIRES.minusMillis(1)))).isZero();
-    assertThat(count(s -> s.expireDue(EXPIRES))).isGreaterThanOrEqualTo(1);
+    assertThat(countAt(EXPIRES.minusMillis(1), s -> s.expireDue())).isZero();
+    assertThat(countAt(EXPIRES, s -> s.expireDue())).isGreaterThanOrEqualTo(1);
     assertThat(state(open)).isEqualTo(ApprovalState.EXPIRED);
     assertThat(state(consumed)).isEqualTo(ApprovalState.CONSUMED);
   }
@@ -260,14 +320,14 @@ abstract class ApprovalStoreConformanceTest {
   void terminalStatesCannotTransition() {
     ApprovalRequest denied = request();
     create(denied);
-    write(s -> s.deny(denied.approvalId(), T0.plusSeconds(1)));
+    writeAt(T0.plusSeconds(1), s -> s.deny(denied.approvalId()));
     ApprovalRequest consumed = granted();
     assertThat(consume(consumed, T0.plusSeconds(2))).isEqualTo(ConsumeOutcome.CONSUMED);
     for (ApprovalRequest r : List.of(denied, consumed)) {
       ApprovalState before = state(r);
-      assertThat(flag(s -> s.grant(r.approvalId(), T0.plusSeconds(3)))).isFalse();
-      assertThat(flag(s -> s.deny(r.approvalId(), T0.plusSeconds(3)))).isFalse();
-      assertThat(flag(s -> s.withdraw(r.approvalId(), T0.plusSeconds(3)))).isFalse();
+      assertThat(flagAt(T0.plusSeconds(3), s -> s.grant(r.approvalId()))).isFalse();
+      assertThat(flagAt(T0.plusSeconds(3), s -> s.deny(r.approvalId()))).isFalse();
+      assertThat(flagAt(T0.plusSeconds(3), s -> s.withdraw(r.approvalId()))).isFalse();
       assertThat(state(r)).isEqualTo(before);
     }
   }
@@ -276,7 +336,7 @@ abstract class ApprovalStoreConformanceTest {
   void databaseRejectsLeavingATerminalStateAndMutatingTheBinding() {
     ApprovalRequest terminal = request();
     create(terminal);
-    write(s -> s.deny(terminal.approvalId(), T0.plusSeconds(1)));
+    writeAt(T0.plusSeconds(1), s -> s.deny(terminal.approvalId()));
     assertThatThrownBy(() -> rawUpdate("state = 'GRANTED'", terminal)).isInstanceOf(SQLException.class);
 
     ApprovalRequest pending = request();
