@@ -42,6 +42,18 @@
   </dependencies>
 
   <build>
+    <resources>
+      <resource>
+        <directory>src/main/resources</directory>
+      </resource>
+      <!-- CP-P1-13: bundle the pin file the fetch script uses, so the loader and the script share one source. -->
+      <resource>
+        <directory>${project.basedir}</directory>
+        <includes>
+          <include>embedding-model.sha256</include>
+        </includes>
+      </resource>
+    </resources>
     <plugins>
       <plugin>
         <artifactId>maven-surefire-plugin</artifactId>
