@@ -7,7 +7,11 @@ public final class AuditIntegrityException extends IllegalStateException {
   private final String kind;
 
   public AuditIntegrityException(String kind, String detail) {
-    super(kind + ": " + detail);
+    this(kind, detail, null);
+  }
+
+  public AuditIntegrityException(String kind, String detail, Throwable cause) {
+    super(kind + ": " + detail, cause);
     this.kind = kind;
   }
 

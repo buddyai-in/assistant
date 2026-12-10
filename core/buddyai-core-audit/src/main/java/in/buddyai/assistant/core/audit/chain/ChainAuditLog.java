@@ -12,6 +12,7 @@ import in.buddyai.assistant.core.audit.api.AuditReceipt;
 import in.buddyai.assistant.core.audit.crypto.PayloadAad;
 import in.buddyai.assistant.core.audit.crypto.PayloadCipher;
 import in.buddyai.assistant.core.audit.keys.DataKey;
+import in.buddyai.assistant.core.audit.keys.KeyUnwrapException;
 import in.buddyai.assistant.core.audit.keys.SubjectKeyStore;
 import in.buddyai.assistant.core.audit.spi.KeyEncryptionKeyProvider;
 import in.buddyai.assistant.core.storage.Durability;
@@ -83,6 +84,12 @@ public final class ChainAuditLog implements AuditLog {
       throw new StorageLockedDownException();
     }
     requireFullDurability(tx);
+    if (!entry.payload().isObject()) {
+      throw new IllegalArgumentException("audit payload must be a JSON object");
+    }
+    if (entry.payload().toTree().has("correlationId")) {
+      throw new IllegalArgumentException("payload must not contain a top-level correlationId member");
+    }
     DSLContext dsl = DSL.using(tx.connection(), dialect);
 
     // 1. Lock and read the head (PostgreSQL: row lock; SQLite: the writer queue is the lock).
@@ -93,6 +100,10 @@ public final class ChainAuditLog implements AuditLog {
     if (head == null) {
       throw mismatch("chain head row missing");
     }
+    // PostgreSQL may have waited on the row lock: lockdown can have been set meanwhile.
+    if (lockdown.isLockedDown()) {
+      throw new StorageLockedDownException();
+    }
     long headSeq = head.value1();
     String headHash = head.value2();
     checkHeadMatchesLastRecord(dsl, headSeq, headHash);
@@ -100,14 +111,24 @@ public final class ChainAuditLog implements AuditLog {
     // 2. Key, encrypt, hash.
     long seq = headSeq + 1;
     Ulid eventId = Ulid.next(clock, random);
-    DataKey key = new SubjectKeyStore(dsl, kek, random, clock).reserveForAppend(entry.subject().id());
-    byte[] dek = key.dek();
-    byte[] stored;
+    DataKey key;
     try {
+      key = new SubjectKeyStore(dsl, kek, random, clock).reserveForAppend(entry.subject().id());
+    } catch (KeyUnwrapException e) {
+      lockdown.lockdown();
+      throw new AuditIntegrityException("UNWRAP_TAG_FAILURE", "a stored data key failed to unwrap", e);
+    }
+    byte[] stored;
+    byte[] dek = null;
+    try {
+      dek = key.dek();
       PayloadAad aad = new PayloadAad(eventId, entry.type().code(), key.keyId(), seq);
-      stored = cipher.encrypt(dek, aad, entry.payload(), entry.neverLogPointers());
+      stored =
+          cipher.encrypt(dek, aad, entry.payload(), entry.neverLogPointers(), entry.correlationId());
     } finally {
-      Arrays.fill(dek, (byte) 0);
+      if (dek != null) {
+        Arrays.fill(dek, (byte) 0);
+      }
       key.destroy();
     }
     Sha256Digest payloadDigest = Sha256.of(stored);

@@ -13,6 +13,8 @@ import in.buddyai.assistant.core.audit.api.AuditEventType;
 import in.buddyai.assistant.core.audit.api.AuditReceipt;
 import in.buddyai.assistant.core.audit.api.SubjectRef;
 import in.buddyai.assistant.core.audit.chain.AuditHeader;
+import in.buddyai.assistant.core.audit.chain.AuditIntegrityException;
+import in.buddyai.assistant.core.audit.keys.KeyUnwrapException;
 import in.buddyai.assistant.core.audit.chain.AuditRecordHasher;
 import in.buddyai.assistant.core.audit.chain.ChainAuditLog;
 import in.buddyai.assistant.core.audit.crypto.PayloadAad;
@@ -83,6 +85,7 @@ abstract class AuditAppendConformanceTest {
         AuditEventType.FACT_WRITTEN,
         subject,
         Instant.parse("2026-12-10T09:59:59Z"),
+        null,
         CanonicalJson.of(payload),
         never);
   }
@@ -186,7 +189,8 @@ abstract class AuditAppendConformanceTest {
         final int id = t;
         fs.add(pool.submit(() -> {
           for (int i = 0; i < per; i++) {
-            queue.submit(Durability.FULL, tx -> log.append(tx, entry("{\"t\":" + id + ",\"i\":" + 0 + "}")));
+            final int n = i;
+            queue.submit(Durability.FULL, tx -> log.append(tx, entry("{\"t\":" + id + ",\"i\":" + n + "}")));
           }
           return null;
         }));
@@ -326,8 +330,106 @@ abstract class AuditAppendConformanceTest {
         Statement st = c.createStatement()) {
       st.execute("UPDATE audit_chain_head SET seq = 5, hash = 'sha256:" + "a".repeat(64) + "' WHERE id = 1");
     }
-    assertThatThrownBy(() -> log.append(entry("{\"a\":2}"))).isInstanceOf(RuntimeException.class);
+    assertThatThrownBy(() -> log.append(entry("{\"a\":2}"))).isInstanceOf(AuditIntegrityException.class)
+        .extracting(e -> ((AuditIntegrityException) e).kind()).isEqualTo("HEAD_MISMATCH");
     assertThat(lockdown.isLockedDown()).isTrue();
+    assertThat(rows()).hasSize(1);
+  }
+
+  @Test
+  void lockdownSetWhileWaitingForTheHeadLockIsHonoured() throws Exception {
+    java.util.concurrent.CountDownLatch holding = new java.util.concurrent.CountDownLatch(1);
+    java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+    var first = queue.submitAsync(Durability.FULL, tx -> {
+      log.append(tx, entry("{\"a\":1}"));
+      holding.countDown();
+      release.await();
+      return null;
+    });
+    holding.await();
+    var second = queue.submitAsync(Durability.FULL, tx -> log.append(tx, entry("{\"a\":2}")));
+    Thread.sleep(500); // PostgreSQL: the second unit is now blocked in SELECT ... FOR UPDATE
+    lockdown.lockdown();
+    release.countDown();
+    first.get();
+    assertThatThrownBy(second::get).hasCauseInstanceOf(StorageLockedDownException.class);
+    lockdown.release();
+    assertChainValid(1);
+  }
+
+  @Test
+  void aSwappedWrappedDekIsAnUnwrapTagFailureAndLocksDown() throws Exception {
+    log.append(entry("{\"a\":1}", SubjectRef.owner(), Set.of()));
+    log.append(entry("{\"a\":2}", SubjectRef.entity(Ulid.parse(PERSON)), Set.of()));
+    try (Connection c = runtime().writeDataSource().getConnection();
+        Statement st = c.createStatement()) {
+      st.execute("CREATE TABLE swap_tmp (s VARCHAR(30), w " + (jooqDialect() == SQLDialect.SQLITE ? "BLOB" : "BYTEA") + ")");
+      st.execute("INSERT INTO swap_tmp SELECT subject_id, wrapped_dek FROM subject_keys");
+      st.execute("UPDATE subject_keys SET wrapped_dek = (SELECT w FROM swap_tmp WHERE s <> subject_keys.subject_id)");
+    }
+    assertThatThrownBy(() -> log.append(entry("{\"a\":3}")))
+        .isInstanceOf(AuditIntegrityException.class)
+        .hasCauseInstanceOf(KeyUnwrapException.class)
+        .extracting(e -> ((AuditIntegrityException) e).kind()).isEqualTo("UNWRAP_TAG_FAILURE");
+    assertThat(lockdown.isLockedDown()).isTrue();
+    assertThat(rows()).hasSize(2);
+  }
+
+  private static AuditEntry withCorrelation(String payload, Ulid corr, Set<String> never) {
+    return new AuditEntry(AuditEventType.FACT_WRITTEN, SubjectRef.owner(),
+        Instant.parse("2026-12-10T09:59:59Z"), corr, CanonicalJson.of(payload), never);
+  }
+
+  private JsonNode decryptedPayload(Row r) throws Exception {
+    return new PayloadCipher(new SecureRandom())
+        .decrypt(unwrapDek(r.keyId), new PayloadAad(Ulid.parse(r.eventId), r.type, Ulid.parse(r.keyId), r.seq), r.payload)
+        .toTree();
+  }
+
+  @Test
+  void correlationIdIsAddedInsideTheEncryptedPayloadAfterRedaction() throws Exception {
+    Ulid corr = Ulid.parse("01J9ZK3Q8M5W2R7T4V6X8Y0A1B");
+    log.append(withCorrelation("{\"otp\":\"1\",\"s\":\"x\"}", corr, Set.of("/otp")));
+    JsonNode tree = decryptedPayload(rows().get(0));
+    assertThat(tree.get("correlationId").asString()).isEqualTo(corr.value());
+    assertThat(tree.get("otp").get("redacted").asString()).isEqualTo("NEVER_LOG");
+    assertThat(indexOf(rawDatabaseBytes(), corr.value().getBytes(StandardCharsets.UTF_8))).isEqualTo(-1);
+  }
+
+  @Test
+  void correlationIdIsAbsentWhenNull() throws Exception {
+    log.append(entry("{\"s\":\"x\"}"));
+    assertThat(decryptedPayload(rows().get(0)).has("correlationId")).isFalse();
+  }
+
+  @Test
+  void aPointerCannotTargetCorrelationId() throws Exception {
+    Ulid corr = Ulid.parse("01J9ZK3Q8M5W2R7T4V6X8Y0A1B");
+    assertThatThrownBy(() -> log.append(withCorrelation("{\"s\":1}", corr, Set.of("/correlationId"))))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(rows()).isEmpty();
+  }
+
+  @Test
+  void aNonObjectPayloadOrAProducerCorrelationIdIsRejectedAndNothingIsWritten() throws Exception {
+    Ulid corr = Ulid.parse("01J9ZK3Q8M5W2R7T4V6X8Y0A1B");
+    for (String bad : List.of("[1]", "\"s\"", "5", "{\"correlationId\":\"x\"}")) {
+      assertThatThrownBy(() -> log.append(withCorrelation(bad, null, Set.of())))
+          .as(bad).isInstanceOf(IllegalArgumentException.class);
+      assertThatThrownBy(() -> log.append(withCorrelation(bad, corr, Set.of())))
+          .as(bad).isInstanceOf(IllegalArgumentException.class);
+    }
+    assertThat(rows()).isEmpty();
+    assertThat(head()).containsExactly("0", GENESIS);
+  }
+
+  @Test
+  void theSizeCapIsCheckedAfterCorrelationIdIsAdded() throws Exception {
+    Ulid corr = Ulid.parse("01J9ZK3Q8M5W2R7T4V6X8Y0A1B");
+    String payload = "{\"x\":\"" + "a".repeat(16 * 1024 - 8 - 10) + "\"}"; // 16374 bytes
+    log.append(withCorrelation(payload, null, Set.of()));
+    assertThatThrownBy(() -> log.append(withCorrelation(payload, corr, Set.of())))
+        .isInstanceOf(IllegalArgumentException.class);
     assertThat(rows()).hasSize(1);
   }
 

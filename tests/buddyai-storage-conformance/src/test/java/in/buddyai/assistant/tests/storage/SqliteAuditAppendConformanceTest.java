@@ -38,6 +38,19 @@ class SqliteAuditAppendConformanceTest extends AuditAppendConformanceTest {
     }
   }
 
+  @org.junit.jupiter.api.Test
+  void aNormalDurabilityUnitIsRefusedAndNothingIsWritten() throws Exception {
+    org.assertj.core.api.Assertions.assertThatThrownBy(
+            () ->
+                queue.submit(
+                    in.buddyai.assistant.core.storage.Durability.NORMAL,
+                    tx -> log.append(tx, entry("{\"a\":1}"))))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("FULL");
+    org.assertj.core.api.Assertions.assertThat(rows()).isEmpty();
+    org.assertj.core.api.Assertions.assertThat(head()).containsExactly("0", GENESIS);
+  }
+
   @Override
   StorageRuntime runtime() {
     return runtime;
