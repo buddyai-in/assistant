@@ -159,6 +159,8 @@ abstract class TextIndexConformanceTest {
           assertThat(idx.query("alpha", 10)).containsExactly(id(2));
           assertThat(new ChunkRepository(dsl).delete(id(2))).isEqualTo(1);
           assertThat(idx.query("alpha", 10)).isEmpty();
+          // no orphaned text entry is left behind (SQLite FTS5 rows would survive the chunk row)
+          assertThat(idx.delete(id(2))).isZero();
           return null;
         });
   }
