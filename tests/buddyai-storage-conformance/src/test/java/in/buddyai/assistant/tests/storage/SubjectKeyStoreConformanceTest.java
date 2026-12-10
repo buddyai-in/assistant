@@ -103,6 +103,33 @@ abstract class SubjectKeyStoreConformanceTest {
   }
 
   @Test
+  void swappingWrappedDeksBetweenRowsOrRelabellingTheKeyIdDoesNotUnwrap() throws Exception {
+    DataKey a = withStore(s -> s.reserveForAppend(OWNER));
+    DataKey b = withStore(s -> s.reserveForAppend(PERSON));
+    try (Connection c = runtime().writeDataSource().getConnection()) {
+      DSLContext dsl = DSL.using(c, jooqDialect());
+      byte[] wa = dsl.select(SUBJECT_KEYS.WRAPPED_DEK).from(SUBJECT_KEYS)
+          .where(SUBJECT_KEYS.KEY_ID.eq(a.keyId().value())).fetchOne(SUBJECT_KEYS.WRAPPED_DEK);
+      byte[] wb = dsl.select(SUBJECT_KEYS.WRAPPED_DEK).from(SUBJECT_KEYS)
+          .where(SUBJECT_KEYS.KEY_ID.eq(b.keyId().value())).fetchOne(SUBJECT_KEYS.WRAPPED_DEK);
+      dsl.update(SUBJECT_KEYS).set(SUBJECT_KEYS.WRAPPED_DEK, wb)
+          .where(SUBJECT_KEYS.KEY_ID.eq(a.keyId().value())).execute();
+      dsl.update(SUBJECT_KEYS).set(SUBJECT_KEYS.WRAPPED_DEK, wa)
+          .where(SUBJECT_KEYS.KEY_ID.eq(b.keyId().value())).execute();
+    }
+    assertThatThrownBy(() -> withStore(s -> s.unwrap(a.keyId()))).isInstanceOf(KeyUnwrapException.class);
+    assertThatThrownBy(() -> withStore(s -> s.unwrap(b.keyId()))).isInstanceOf(KeyUnwrapException.class);
+    // relabel the key id of a fresh row
+    DataKey d = withStore(s -> s.reserveForAppend("system"));
+    String forged = "01HZX0000000000000000000ZZ";
+    try (Connection c = runtime().writeDataSource().getConnection()) {
+      DSL.using(c, jooqDialect()).update(SUBJECT_KEYS).set(SUBJECT_KEYS.KEY_ID, forged)
+          .where(SUBJECT_KEYS.KEY_ID.eq(d.keyId().value())).execute();
+    }
+    assertThatThrownBy(() -> withStore(s -> s.unwrap(Ulid.parse(forged)))).isInstanceOf(KeyUnwrapException.class);
+  }
+
+  @Test
   void destroyMakesPayloadsUndecryptableAndRemovesTheWrappedBytes() throws Exception {
     DataKey issued = withStore(s -> s.reserveForAppend(PERSON));
     PayloadCipher cipher = new PayloadCipher(new SecureRandom());
