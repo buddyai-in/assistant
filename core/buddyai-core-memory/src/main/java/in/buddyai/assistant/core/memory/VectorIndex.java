@@ -2,9 +2,11 @@ package in.buddyai.assistant.core.memory;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import org.jooq.DSLContext;
+import org.jooq.Record;
 import org.jooq.SQLDialect;
 
 /**
@@ -39,43 +41,53 @@ public final class VectorIndex {
     }
   }
 
-  /** Inserts or replaces the vector of a chunk. */
+  /** Inserts or replaces the vector of a chunk, atomically (a savepoint inside a caller transaction). */
   public void upsert(String chunkId, float[] embedding) {
     Objects.requireNonNull(chunkId, "chunkId");
     requireDimension(embedding);
-    if (postgres) {
-      dsl.execute(
-          "INSERT INTO memory_chunk_vectors (chunk_id, embedding) VALUES (?, cast(? as vector))"
-              + " ON CONFLICT (chunk_id) DO UPDATE SET embedding = EXCLUDED.embedding",
-          chunkId,
-          literal(embedding));
-    } else {
-      // vec0 has no ON CONFLICT: replace is delete then insert.
-      dsl.execute("DELETE FROM memory_chunk_vectors WHERE chunk_id = ?", chunkId);
-      dsl.execute(
-          "INSERT INTO memory_chunk_vectors (chunk_id, embedding) VALUES (?, ?)",
-          chunkId,
-          blob(embedding));
-    }
+    dsl.transaction(
+        cfg -> {
+          DSLContext tx = cfg.dsl();
+          if (postgres) {
+            tx.execute(
+                "INSERT INTO memory_chunk_vectors (chunk_id, embedding) VALUES (?, cast(? as vector))"
+                    + " ON CONFLICT (chunk_id) DO UPDATE SET embedding = EXCLUDED.embedding",
+                chunkId,
+                literal(embedding));
+          } else {
+            // vec0 has no ON CONFLICT: replace is delete then insert.
+            tx.execute("DELETE FROM memory_chunk_vectors WHERE chunk_id = ?", chunkId);
+            tx.execute(
+                "INSERT INTO memory_chunk_vectors (chunk_id, embedding) VALUES (?, ?)",
+                chunkId,
+                blob(embedding));
+          }
+        });
   }
 
-  /** Zeroes the embedding, then deletes the row. Returns the rows removed (0 or 1). */
+  /** Zeroes the embedding, then deletes the row, atomically. Returns the rows removed (0 or 1). */
   public int delete(String chunkId) {
     Objects.requireNonNull(chunkId, "chunkId");
     float[] zeros = new float[DIMENSION];
-    if (postgres) {
-      dsl.execute(
-          "UPDATE memory_chunk_vectors SET embedding = cast(? as vector) WHERE chunk_id = ?",
-          literal(zeros),
-          chunkId);
-    } else {
-      dsl.execute(
-          "UPDATE memory_chunk_vectors SET embedding = ? WHERE chunk_id = ?", blob(zeros), chunkId);
-    }
-    return dsl.execute("DELETE FROM memory_chunk_vectors WHERE chunk_id = ?", chunkId);
+    return dsl.transactionResult(
+        cfg -> {
+          DSLContext tx = cfg.dsl();
+          if (postgres) {
+            tx.execute(
+                "UPDATE memory_chunk_vectors SET embedding = cast(? as vector) WHERE chunk_id = ?",
+                literal(zeros),
+                chunkId);
+          } else {
+            tx.execute(
+                "UPDATE memory_chunk_vectors SET embedding = ? WHERE chunk_id = ?",
+                blob(zeros),
+                chunkId);
+          }
+          return tx.execute("DELETE FROM memory_chunk_vectors WHERE chunk_id = ?", chunkId);
+        });
   }
 
-  /** Chunk ids of the {@code k} nearest vectors by cosine distance, nearest first. */
+  /** Chunk ids of the {@code k} nearest vectors by cosine distance, nearest first, ties by id. */
   public List<String> knn(float[] query, int k) {
     requireDimension(query);
     if (k < 1) {
@@ -83,20 +95,32 @@ public final class VectorIndex {
     }
     if (postgres) {
       int ef = Math.min(MAX_EF_SEARCH, Math.max(MIN_EF_SEARCH, 4 * k));
-      dsl.fetch("SELECT set_config('hnsw.ef_search', ?, false)", Integer.toString(ef));
-      return dsl.fetch(
-              "SELECT chunk_id FROM memory_chunk_vectors"
-                  + " ORDER BY embedding <=> cast(? as vector), chunk_id LIMIT ?",
-              literal(query),
-              k)
-          .map(r -> r.get(0, String.class).trim());
+      // SET LOCAL semantics (is_local = true): the setting ends with the transaction and cannot
+      // leak to other users of a pooled connection.
+      return dsl.transactionResult(
+          cfg -> {
+            DSLContext tx = cfg.dsl();
+            tx.fetch("SELECT set_config('hnsw.ef_search', ?, true)", Integer.toString(ef));
+            return tx.fetch(
+                    "SELECT chunk_id FROM memory_chunk_vectors"
+                        + " ORDER BY embedding <=> cast(? as vector), chunk_id LIMIT ?",
+                    literal(query),
+                    k)
+                .map(r -> r.get(0, String.class).trim());
+          });
     }
+    // vec0 allows only ORDER BY distance; equal distances are put in id order here.
     return dsl.fetch(
-            "SELECT chunk_id FROM memory_chunk_vectors WHERE embedding MATCH ? AND k = ?"
+            "SELECT chunk_id, distance FROM memory_chunk_vectors WHERE embedding MATCH ? AND k = ?"
                 + " ORDER BY distance",
             blob(query),
             k)
-        .map(r -> r.get(0, String.class).trim());
+        .stream()
+        .sorted(
+            Comparator.<Record, Double>comparing(r -> r.get(1, Double.class))
+                .thenComparing(r -> r.get(0, String.class).trim()))
+        .map(r -> r.get(0, String.class).trim())
+        .toList();
   }
 
   private static void requireDimension(float[] v) {

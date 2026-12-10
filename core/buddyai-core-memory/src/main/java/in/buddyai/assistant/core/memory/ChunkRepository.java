@@ -56,8 +56,12 @@ public final class ChunkRepository {
    */
   public int delete(String id) {
     Objects.requireNonNull(id, "id");
-    new VectorIndex(dsl).delete(id);
-    return dsl.deleteFrom(MEMORY_CHUNKS).where(MEMORY_CHUNKS.ID.eq(id)).execute();
+    return dsl.transactionResult(
+        cfg -> {
+          DSLContext tx = cfg.dsl();
+          new VectorIndex(tx).delete(id);
+          return tx.deleteFrom(MEMORY_CHUNKS).where(MEMORY_CHUNKS.ID.eq(id)).execute();
+        });
   }
 
   private static Chunk toChunk(Record r) {
