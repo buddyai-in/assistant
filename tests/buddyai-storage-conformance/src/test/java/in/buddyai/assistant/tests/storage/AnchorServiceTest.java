@@ -280,14 +280,14 @@ abstract class AnchorServiceTest {
     java.nio.file.Path root = java.nio.file.Files.createTempDirectory("buddyai-sink-");
     java.nio.file.Path folder = root.resolve("usb");
     AnchorService s =
-        newService(new in.buddyai.assistant.core.audit.anchor.DirectoryAnchorSink(folder), signer);
+        newService(new in.buddyai.assistant.core.audit.anchor.DirectoryAnchorSink(folder, installId), signer);
     appendOne();
     SignedAnchor a = s.anchorNow().orElseThrow();
     assertThat(anchorRows()).isEqualTo(1);
     assertThat(java.nio.file.Files.exists(folder)).isFalse();
     java.nio.file.Files.createDirectory(folder); // the disk is mounted
     assertThat(s.tick()).isEmpty();
-    assertThat(new in.buddyai.assistant.core.audit.anchor.DirectoryAnchorSink(folder).latest())
+    assertThat(new in.buddyai.assistant.core.audit.anchor.DirectoryAnchorSink(folder, installId).latest())
         .contains(a);
   }
 

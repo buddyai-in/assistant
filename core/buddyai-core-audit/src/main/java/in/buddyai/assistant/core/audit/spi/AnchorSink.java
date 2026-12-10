@@ -10,9 +10,16 @@ import java.util.Optional;
  */
 public interface AnchorSink {
 
-  /** Stores the anchor durably; throws if it cannot. */
+  /**
+   * Stores the anchor durably; throws if it cannot. Throws {@link AnchorSinkUnavailableException}
+   * when the sink itself is unreachable.
+   */
   void publish(SignedAnchor anchor);
 
-  /** The published anchor with the highest {@code seq}, if any. Signatures are not checked here. */
+  /**
+   * The published anchor with the highest {@code seq}, if any. Signatures are not checked here.
+   * An empty result means the sink is reachable and holds nothing; an unreachable sink throws
+   * {@link AnchorSinkUnavailableException}, never returns empty.
+   */
   Optional<SignedAnchor> latest();
 }

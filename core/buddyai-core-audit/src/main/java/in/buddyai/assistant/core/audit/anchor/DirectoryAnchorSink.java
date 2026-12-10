@@ -2,7 +2,9 @@ package in.buddyai.assistant.core.audit.anchor;
 
 import in.buddyai.assistant.common.json.BuddyJson;
 import in.buddyai.assistant.common.json.CanonicalJson;
+import in.buddyai.assistant.common.id.Ulid;
 import in.buddyai.assistant.core.audit.spi.AnchorSink;
+import in.buddyai.assistant.core.audit.spi.AnchorSinkUnavailableException;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
@@ -30,6 +32,14 @@ import tools.jackson.databind.node.ObjectNode;
  * <p>Each file {@code anchor-<seq, 20 digits>.json} holds JCS {@code {"signature": <lowercase hex>,
  * "statement": <statement text>}}. It is written to a temp file in the same directory, fsynced and
  * hard-linked into place, so a reader sees a whole file or none. An existing anchor is never replaced.
+ *
+ * <p>Anchors live in {@code <root>/<installId>/}, so two installs sharing one disk never see each
+ * other's files. The root is never created: a missing or non-directory root (an unmounted disk) is
+ * reported as {@link AnchorSinkUnavailableException}, not as an empty sink, because anchors written to
+ * the boot disk under an unmounted mount point would defeat the purpose. Only the per-install
+ * directory under an existing root is created, on the first publish. (An unmounted mount point that
+ * still exists as an empty directory cannot be told apart from a fresh disk; see the open question in
+ * the CP-P1-33 report.)
  */
 public final class DirectoryAnchorSink implements AnchorSink {
 
@@ -41,16 +51,24 @@ public final class DirectoryAnchorSink implements AnchorSink {
     void link(Path target, Path tmp) throws IOException;
   }
 
+  private final Path root;
   private final Path dir;
   private final Linker linker;
 
-  public DirectoryAnchorSink(Path dir) {
-    this(dir, Files::createLink);
+  public DirectoryAnchorSink(Path root, Ulid installId) {
+    this(root, installId, Files::createLink);
   }
 
-  DirectoryAnchorSink(Path dir, Linker linker) {
-    this.dir = Objects.requireNonNull(dir, "dir").toAbsolutePath();
+  DirectoryAnchorSink(Path root, Ulid installId, Linker linker) {
+    this.root = Objects.requireNonNull(root, "root").toAbsolutePath();
+    this.dir = this.root.resolve(Objects.requireNonNull(installId, "installId").value());
     this.linker = Objects.requireNonNull(linker, "linker");
+  }
+
+  private void requireRoot() {
+    if (!Files.isDirectory(root)) {
+      throw new AnchorSinkUnavailableException("anchor directory is not available: " + root);
+    }
   }
 
   static String fileName(long seq) {
@@ -65,9 +83,10 @@ public final class DirectoryAnchorSink implements AnchorSink {
     Path target = dir.resolve(fileName(seq));
     Path tmp = dir.resolve(".tmp-" + Long.toHexString(RANDOM.nextLong()));
     try {
+      // Never create the root: an unmounted USB disk would otherwise put anchors on the boot disk.
+      requireRoot();
       if (!Files.isDirectory(dir)) {
-        // Never create the folder: an unmounted USB disk would otherwise put anchors on the boot disk.
-        throw new IllegalStateException("anchor directory does not exist: " + dir);
+        Files.createDirectory(dir);
       }
       if (Files.exists(target)) {
         checkSame(target, content, seq);
@@ -116,8 +135,9 @@ public final class DirectoryAnchorSink implements AnchorSink {
 
   @Override
   public Optional<SignedAnchor> latest() {
+    requireRoot();
     if (!Files.isDirectory(dir)) {
-      return Optional.empty();
+      return Optional.empty(); // reachable root, nothing published by this install yet
     }
     try (Stream<Path> files = Files.list(dir)) {
       return files
