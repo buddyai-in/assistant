@@ -49,6 +49,7 @@ class GeneratedJooqTest {
             "FACTS",
             "FACT_VERSIONS",
             "FACT_PROPOSALS",
-            "APPROVALS");
+            "APPROVALS",
+            "WORKING_STATE");
   }
 }
