@@ -1,0 +1,220 @@
+package in.buddyai.assistant.tests.storage;
+
+import static in.buddyai.assistant.core.memory.db.Tables.WORKING_STATE;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import in.buddyai.assistant.common.hash.Sha256;
+import in.buddyai.assistant.common.json.CanonicalJson;
+import in.buddyai.assistant.core.memory.working.Sweeper;
+import in.buddyai.assistant.core.memory.working.WorkingState;
+import in.buddyai.assistant.core.memory.working.WorkingState.Entry;
+import in.buddyai.assistant.core.storage.LockdownSwitch;
+import in.buddyai.assistant.core.storage.StorageRuntime;
+import in.buddyai.assistant.core.storage.WriterQueue;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.Arrays;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
+import org.jooq.SQLDialect;
+import org.jooq.impl.DSL;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+/** CP-P1-19: working state with TTL and the generic sweeper, on both engines. */
+abstract class WorkingStateConformanceTest {
+
+  static final Instant T0 = Instant.parse("2026-12-10T10:00:00Z");
+  static final Duration TTL = Duration.ofMinutes(10);
+
+  abstract StorageRuntime runtime();
+
+  abstract SQLDialect jooqDialect();
+
+  private WriterQueue queue;
+
+  // Opened lazily: the engine subclass migrates the runtime in its own @BeforeEach.
+  private synchronized WriterQueue queue() {
+    if (queue == null) {
+      queue = WriterQueue.open(runtime(), new LockdownSwitch());
+    }
+    return queue;
+  }
+
+  @AfterEach
+  void closeQueue() {
+    if (queue != null) {
+      queue.close();
+    }
+  }
+
+  private final AtomicReference<Instant> now = new AtomicReference<>(T0);
+
+  private final Clock clock =
+      new Clock() {
+        @Override
+        public ZoneOffset getZone() {
+          return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+          return this;
+        }
+
+        @Override
+        public Instant instant() {
+          return now.get();
+        }
+      };
+
+  private <T> T at(Instant when, Function<WorkingState, T> f) {
+    now.set(when);
+    return queue()
+        .submit(tx -> f.apply(new WorkingState(DSL.using(tx.connection(), jooqDialect()), clock)));
+  }
+
+  private int sweepAt(Instant when) {
+    now.set(when);
+    return queue()
+        .submit(
+            tx ->
+                new Sweeper(DSL.using(tx.connection(), jooqDialect()), clock)
+                    .sweep(WORKING_STATE, WORKING_STATE.EXPIRES_AT));
+  }
+
+  private int rows() {
+    return queue()
+        .submit(tx -> DSL.using(tx.connection(), jooqDialect()).fetchCount(WORKING_STATE));
+  }
+
+  private void put(Instant when, String subject, String key, String json, Duration ttl) {
+    at(
+        when,
+        s -> {
+          s.put(subject, key, CanonicalJson.of(json), ttl);
+          return null;
+        });
+  }
+
+  private Optional<Entry> get(Instant when, String subject, String key) {
+    return at(when, s -> s.get(subject, key));
+  }
+
+  private boolean remove(Instant when, String subject, String key) {
+    return at(when, s -> s.remove(subject, key));
+  }
+
+  @Test
+  void roundTripsValueWithCanonicalHashAndServerStamps() {
+    put(T0, "owner", "draft", "{\"b\":2,\"a\":1}", TTL);
+    Entry e = get(T0.plusSeconds(1), "owner", "draft").orElseThrow();
+    assertThat(e.value().value()).isEqualTo("{\"a\":1,\"b\":2}");
+    assertThat(e.valueHash()).isEqualTo(Sha256.ofCanonical(CanonicalJson.of("{\"a\":1,\"b\":2}")));
+    assertThat(e.expiresAt()).isEqualTo(T0.plus(TTL));
+    assertThat(e.updatedAt()).isEqualTo(T0);
+  }
+
+  @Test
+  void expiredValueIsInvisibleAtTheBoundaryBeforeAnySweep() {
+    put(T0, "owner", "k", "1", TTL);
+    Instant expiry = T0.plus(TTL);
+    assertThat(get(expiry.minusMillis(1), "owner", "k")).isPresent();
+    assertThat(get(expiry, "owner", "k")).isEmpty();
+    assertThat(get(expiry.plusSeconds(60), "owner", "k")).isEmpty();
+    assertThat(rows()).isEqualTo(1); // still physically there: invisibility does not need the sweep
+  }
+
+  @Test
+  void sweeperDeletesOnlyExpiredRowsAndTheBoundaryCounts() {
+    put(T0, "owner", "short", "1", Duration.ofMinutes(1));
+    put(T0, "owner", "long", "2", Duration.ofHours(1));
+    assertThat(sweepAt(T0.plus(Duration.ofMinutes(1)).minusMillis(1))).isZero();
+    assertThat(sweepAt(T0.plus(Duration.ofMinutes(1)))).isEqualTo(1);
+    assertThat(rows()).isEqualTo(1);
+    assertThat(get(T0.plus(Duration.ofMinutes(2)), "owner", "long")).isPresent();
+    assertThat(sweepAt(T0.plus(Duration.ofMinutes(2)))).isZero();
+  }
+
+  @Test
+  void putOverwritesAndRevivesAnExpiredButUnsweptKey() {
+    put(T0, "owner", "k", "1", TTL);
+    Instant later = T0.plus(TTL).plusSeconds(5);
+    assertThat(get(later, "owner", "k")).isEmpty();
+    put(later, "owner", "k", "2", TTL);
+    assertThat(rows()).isEqualTo(1);
+    assertThat(get(later, "owner", "k").orElseThrow().value().value()).isEqualTo("2");
+    put(later.plusSeconds(1), "owner", "k", "3", TTL);
+    assertThat(get(later.plusSeconds(2), "owner", "k").orElseThrow().value().value())
+        .isEqualTo("3");
+  }
+
+  @Test
+  void subjectsAreIsolatedAndRemoveWorks() {
+    put(T0, "owner", "k", "1", TTL);
+    put(T0, "guest", "k", "2", TTL);
+    assertThat(get(T0, "guest", "k").orElseThrow().value().value()).isEqualTo("2");
+    assertThat(remove(T0, "owner", "k")).isTrue();
+    assertThat(remove(T0, "owner", "k")).isFalse();
+    assertThat(get(T0, "owner", "k")).isEmpty();
+    assertThat(get(T0, "guest", "k")).isPresent();
+  }
+
+  @Test
+  void removeDoesNotReportAnExpiredRowAsRemoved() {
+    put(T0, "owner", "k", "1", TTL);
+    assertThat(remove(T0.plus(TTL), "owner", "k")).isFalse();
+  }
+
+  @Test
+  void ttlMustBePositiveAndTimeIsNeverCallerSupplied() {
+    assertThatThrownBy(() -> put(T0, "owner", "k", "1", Duration.ZERO))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> put(T0, "owner", "k", "1", Duration.ofSeconds(-1)))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(
+            Arrays.stream(WorkingState.class.getDeclaredMethods())
+                .flatMap(m -> Arrays.stream(m.getParameterTypes())))
+        .doesNotContain(Instant.class, long.class);
+  }
+
+  @Test
+  void databaseRejectsMistypedInstantsOnSqlite() {
+    if (jooqDialect() != SQLDialect.SQLITE) {
+      return;
+    }
+    assertThatThrownBy(
+            () ->
+                queue()
+                    .submit(
+                        tx ->
+                            DSL.using(tx.connection(), jooqDialect())
+                                .execute(
+                                    "INSERT INTO working_state(subject_id,state_key,value_json,value_hash,expires_at,created_at,updated_at)"
+                                        + " VALUES('o','k','1','sha256:00','zzz',1,1)")))
+        .hasMessageContaining("working_state");
+  }
+
+  @Test
+  void insertOrReplaceCannotBypassTheGuardOnSqlite() {
+    if (jooqDialect() != SQLDialect.SQLITE) {
+      return;
+    }
+    put(T0, "owner", "k", "1", TTL);
+    assertThatThrownBy(
+            () ->
+                queue()
+                    .submit(
+                        tx ->
+                            DSL.using(tx.connection(), jooqDialect())
+                                .execute(
+                                    "INSERT OR REPLACE INTO working_state(subject_id,state_key,value_json,value_hash,expires_at,created_at,updated_at)"
+                                        + " VALUES('owner','k','2','sha256:00',5,1,1)")))
+        .hasMessageContaining("working_state");
+  }
+}
