@@ -13,26 +13,18 @@ import tools.jackson.databind.JsonNode;
 /** CP-P1-32: the anchor statement matches the golden vector and round-trips. */
 class AnchorStatementTest {
 
-  /**
-   * The golden vector's installId ends in "Y0I6J"; the letter I is not Crockford base32, so it is
-   * not a valid ULID. The test swaps it for a valid letter on both sides (reported to the lead).
-   */
-  private static final String GOLDEN_BAD = "Y0I6J";
-
-  private static final String GOLDEN_FIXED = "Y0J6J";
-
   private static JsonNode vector() {
     return AuditGoldenFileTest.golden().get("anchorStatementVectors").get(0);
   }
 
   private static String canonical() {
-    return vector().get("canonical").asString().replace(GOLDEN_BAD, GOLDEN_FIXED);
+    return vector().get("canonical").asString();
   }
 
   private static AnchorStatement fromVector() {
     JsonNode in = vector().get("input");
     return new AnchorStatement(
-        Ulid.parse(in.get("installId").asString().replace(GOLDEN_BAD, GOLDEN_FIXED)),
+        Ulid.parse(in.get("installId").asString()),
         in.get("seq").asLong(),
         Sha256Digest.parse(in.get("hash").asString()),
         in.get("recordedAt").asLong(),
@@ -52,6 +44,15 @@ class AnchorStatementTest {
   void parseRoundTrips() {
     AnchorStatement s = fromVector();
     assertThat(AnchorStatement.parse(s.bytes())).isEqualTo(s);
+  }
+
+  @Test
+  void parseRejectsNonCanonicalBytesAndDuplicateKeys() {
+    String ok = canonical();
+    assertThatThrownBy(() -> AnchorStatement.parse(utf8(ok.replace("{", "{ "))))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> AnchorStatement.parse(utf8(ok.replace("\"seq\":3,", "\"seq\":3,\"seq\":4,"))))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test

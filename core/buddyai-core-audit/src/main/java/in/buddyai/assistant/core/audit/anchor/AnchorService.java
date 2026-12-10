@@ -55,9 +55,10 @@ public final class AnchorService implements AutoCloseable {
   private final Duration maxAge;
   private final SQLDialect dialect;
 
-  private Instant firstPendingAt;
-  private boolean sinkCheckNeeded = true;
-  private boolean closed;
+  private final Object tickLock = new Object();
+  private volatile Instant firstPendingAt;
+  private volatile boolean sinkCheckNeeded = true;
+  private boolean closed; // guarded by this
   private ScheduledExecutorService scheduler;
 
   public AnchorService(
@@ -124,7 +125,13 @@ public final class AnchorService implements AutoCloseable {
    * Evaluates the schedule and anchors if it is due. Also republishes a stored anchor the sink is
    * missing. Returns the anchor made, if any.
    */
-  public synchronized Optional<SignedAnchor> tick() {
+  public Optional<SignedAnchor> tick() {
+    synchronized (tickLock) {
+      return tickLocked();
+    }
+  }
+
+  private Optional<SignedAnchor> tickLocked() {
     retryPublish();
     long headSeq;
     long lastAnchor;
@@ -140,11 +147,13 @@ public final class AnchorService implements AutoCloseable {
       return Optional.empty();
     }
     Instant now = clock.instant();
-    if (firstPendingAt == null) {
-      firstPendingAt = now;
+    Instant first = firstPendingAt;
+    if (first == null || now.isBefore(first)) {
+      first = now; // first sighting, or the clock went backwards: restart the timer
+      firstPendingAt = first;
     }
     boolean due =
-        headSeq - lastAnchor >= appendThreshold || !now.isBefore(firstPendingAt.plus(maxAge));
+        headSeq - lastAnchor >= appendThreshold || !now.isBefore(first.plus(maxAge));
     return due ? anchorNow() : Optional.empty();
   }
 
@@ -152,7 +161,17 @@ public final class AnchorService implements AutoCloseable {
    * Anchors the current head unless it is already anchored (or the chain is empty). Signing happens
    * inside the unit of work, so a signing failure writes nothing.
    */
-  public synchronized Optional<SignedAnchor> anchorNow() {
+  public Optional<SignedAnchor> anchorNow() {
+    SignedAnchor anchor = store();
+    if (anchor == null) {
+      return Optional.empty();
+    }
+    publish(anchor);
+    return Optional.of(anchor);
+  }
+
+  /** Stores the anchor in its own unit (the writer queue serialises it); null if nothing to do. */
+  private SignedAnchor store() {
     SignedAnchor anchor = queue.submit(Durability.FULL, tx -> {
       DSLContext dsl = DSL.using(tx.connection(), dialect);
       Record2<Long, String> head =
@@ -184,11 +203,7 @@ public final class AnchorService implements AutoCloseable {
       return signed;
     });
     firstPendingAt = null;
-    if (anchor == null) {
-      return Optional.empty();
-    }
-    publish(anchor);
-    return Optional.of(anchor);
+    return anchor;
   }
 
   /** Stops the timer and makes the final anchor if appends are pending. Idempotent; never throws. */
@@ -206,17 +221,33 @@ public final class AnchorService implements AutoCloseable {
     if (s != null) {
       s.shutdown();
       try {
-        s.awaitTermination(5, TimeUnit.SECONDS);
+        if (!s.awaitTermination(5, TimeUnit.SECONDS)) {
+          s.shutdownNow();
+        }
       } catch (InterruptedException e) {
+        s.shutdownNow();
         Thread.currentThread().interrupt();
       }
     }
     try {
-      synchronized (this) {
-        anchorNow();
+      SignedAnchor last = store();
+      if (last != null) {
+        publishBounded(last);
       }
     } catch (RuntimeException e) {
       LOG.log(System.Logger.Level.WARNING, "shutdown anchor failed: " + e.getClass().getSimpleName());
+    }
+  }
+
+  /** Publishes on a helper thread and gives up after 5 seconds, so a hung sink cannot block close. */
+  private void publishBounded(SignedAnchor anchor) {
+    Thread t = new Thread(() -> publish(anchor), "buddyai-anchor-close");
+    t.setDaemon(true);
+    t.start();
+    try {
+      t.join(5000);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
     }
   }
 

@@ -90,9 +90,21 @@ class DirectoryAnchorSinkTest {
   }
 
   @Test
-  void missingDirectoryIsCreatedOnFirstPublish() {
-    Path sub = dir.resolve("a").resolve("b");
-    new DirectoryAnchorSink(sub).publish(anchor(1, 1));
-    assertThat(Files.isRegularFile(sub.resolve("anchor-00000000000000000001.json"))).isTrue();
+  void aMissingDirectoryIsNeverCreated() {
+    Path sub = dir.resolve("unmounted").resolve("anchors");
+    DirectoryAnchorSink sink = new DirectoryAnchorSink(sub);
+    assertThatThrownBy(() -> sink.publish(anchor(1, 1))).isInstanceOf(IllegalStateException.class);
+    assertThat(Files.exists(dir.resolve("unmounted"))).isFalse();
+    assertThat(sink.latest()).isEmpty();
+  }
+
+  @Test
+  void aPreExistingFileAtTheTargetIsNeverReplaced() throws Exception {
+    Path file = dir.resolve("anchor-00000000000000000006.json");
+    Files.writeString(file, "someone else's file");
+    DirectoryAnchorSink sink = new DirectoryAnchorSink(dir);
+    assertThatThrownBy(() -> sink.publish(anchor(6, 1))).isInstanceOf(IllegalStateException.class);
+    assertThat(Files.readString(file)).isEqualTo("someone else's file");
+    assertThat(names()).containsExactly("anchor-00000000000000000006.json");
   }
 }

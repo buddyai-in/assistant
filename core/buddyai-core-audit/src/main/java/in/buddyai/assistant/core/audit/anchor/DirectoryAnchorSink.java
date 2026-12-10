@@ -7,7 +7,8 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -28,7 +29,7 @@ import tools.jackson.databind.node.ObjectNode;
  *
  * <p>Each file {@code anchor-<seq, 20 digits>.json} holds JCS {@code {"signature": <lowercase hex>,
  * "statement": <statement text>}}. It is written to a temp file in the same directory, fsynced and
- * renamed into place, so a reader sees a whole file or none. An existing anchor is never replaced.
+ * hard-linked into place, so a reader sees a whole file or none. An existing anchor is never replaced.
  */
 public final class DirectoryAnchorSink implements AnchorSink {
 
@@ -53,12 +54,13 @@ public final class DirectoryAnchorSink implements AnchorSink {
     Path target = dir.resolve(fileName(seq));
     Path tmp = dir.resolve(".tmp-" + Long.toHexString(RANDOM.nextLong()));
     try {
-      Files.createDirectories(dir);
+      if (!Files.isDirectory(dir)) {
+        // Never create the folder: an unmounted USB disk would otherwise put anchors on the boot disk.
+        throw new IllegalStateException("anchor directory does not exist: " + dir);
+      }
       if (Files.exists(target)) {
-        if (java.util.Arrays.equals(Files.readAllBytes(target), content)) {
-          return; // idempotent retry of the same anchor
-        }
-        throw new IllegalStateException("an anchor for seq " + seq + " already exists and differs");
+        checkSame(target, content, seq);
+        return; // idempotent retry of the same anchor
       }
       try (FileChannel ch =
           FileChannel.open(tmp, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
@@ -69,11 +71,19 @@ public final class DirectoryAnchorSink implements AnchorSink {
         ch.force(true);
       }
       try {
-        // ATOMIC_MOVE may replace a file created meanwhile; publish is synchronized and the sink is
-        // the only writer, so the existence check above holds.
+        // createLink fails if the target exists, so a file made by another process is never replaced
+        // (rename(2) would replace it).
+        Files.createLink(target, tmp);
+      } catch (FileAlreadyExistsException e) {
+        checkSame(target, content, seq);
+        return;
+      } catch (UnsupportedOperationException | FileSystemException e) {
+        if (Files.exists(target)) {
+          checkSame(target, content, seq);
+          return;
+        }
+        // No hard links (exFAT/FAT): check-then-move, with a small window.
         Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE);
-      } catch (AtomicMoveNotSupportedException e) {
-        throw new IllegalStateException("anchor directory does not support atomic rename", e);
       }
       syncDirectory();
     } catch (IOException e) {
@@ -84,6 +94,12 @@ public final class DirectoryAnchorSink implements AnchorSink {
       } catch (IOException ignored) {
         // best effort: a leftover .tmp file is ignored by latest()
       }
+    }
+  }
+
+  private static void checkSame(Path target, byte[] content, long seq) throws IOException {
+    if (!java.util.Arrays.equals(Files.readAllBytes(target), content)) {
+      throw new IllegalStateException("an anchor for seq " + seq + " already exists and differs");
     }
   }
 

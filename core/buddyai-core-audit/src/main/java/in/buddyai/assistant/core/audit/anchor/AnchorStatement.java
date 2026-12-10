@@ -51,7 +51,13 @@ public record AnchorStatement(
   public static AnchorStatement parse(byte[] statement) {
     Objects.requireNonNull(statement, "statement");
     try {
-      JsonNode n = BuddyJson.mapper().readTree(new String(statement, StandardCharsets.UTF_8));
+      String text = new String(statement, StandardCharsets.UTF_8);
+      JsonNode n = BuddyJson.mapper().readTree(text);
+      // The signature covers exact bytes: anything but the canonical form (whitespace, reordered
+      // or duplicate keys) is rejected.
+      if (!CanonicalJson.of(n).value().equals(text)) {
+        throw new IllegalArgumentException("anchor statement is not canonical JSON");
+      }
       if (!n.isObject() || n.size() != MEMBERS.size()) {
         throw new IllegalArgumentException("anchor statement must have exactly " + MEMBERS);
       }

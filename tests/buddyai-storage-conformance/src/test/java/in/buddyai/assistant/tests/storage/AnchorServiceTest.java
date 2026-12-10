@@ -68,8 +68,8 @@ abstract class AnchorServiceTest {
 
   /** Records what was published; can be told to fail. */
   static final class RecordingSink implements AnchorSink {
-    final List<SignedAnchor> published = new ArrayList<>();
-    boolean failing;
+    final List<SignedAnchor> published = new java.util.concurrent.CopyOnWriteArrayList<>();
+    volatile boolean failing;
 
     @Override
     public void publish(SignedAnchor a) {
@@ -263,5 +263,85 @@ abstract class AnchorServiceTest {
     AnchorService other = newService(new RecordingSink(), signer);
     assertThat(other.anchorNow()).isEmpty();
     assertThat(anchorRows()).isEqualTo(1);
+  }
+
+  @Test
+  void aClockThatGoesBackDoesNotDelayTheTenMinuteTrigger() throws Exception {
+    appendOne();
+    assertThat(service.tick()).isEmpty(); // timer starts
+    clock.advance(Duration.ofHours(-1));
+    assertThat(service.tick()).isEmpty(); // timer restarts at the earlier time
+    clock.advance(Duration.ofMinutes(10));
+    assertThat(service.tick().orElseThrow().parsed().seq()).isEqualTo(1);
+  }
+
+  @Test
+  void aMissingSinkFolderLeavesTheAnchorPendingForRetry() throws Exception {
+    java.nio.file.Path root = java.nio.file.Files.createTempDirectory("buddyai-sink-");
+    java.nio.file.Path folder = root.resolve("usb");
+    AnchorService s =
+        newService(new in.buddyai.assistant.core.audit.anchor.DirectoryAnchorSink(folder), signer);
+    appendOne();
+    SignedAnchor a = s.anchorNow().orElseThrow();
+    assertThat(anchorRows()).isEqualTo(1);
+    assertThat(java.nio.file.Files.exists(folder)).isFalse();
+    java.nio.file.Files.createDirectory(folder); // the disk is mounted
+    assertThat(s.tick()).isEmpty();
+    assertThat(new in.buddyai.assistant.core.audit.anchor.DirectoryAnchorSink(folder).latest())
+        .contains(a);
+  }
+
+  @Test
+  void theSchedulerAnchorsInTheBackgroundAndCloseStopsIt() throws Exception {
+    appendMany(100);
+    service.start(Duration.ofMillis(20));
+    long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
+    while (sink.published.isEmpty() && System.nanoTime() < deadline) {
+      Thread.sleep(10);
+    }
+    assertThat(sink.published).hasSize(1);
+    assertThatThrownBy(() -> service.start(Duration.ofMillis(20)))
+        .isInstanceOf(IllegalStateException.class);
+    service.close();
+    appendMany(100);
+    Thread.sleep(200);
+    assertThat(sink.published).hasSize(1); // timer is stopped
+    assertThatThrownBy(() -> service.start(Duration.ofMillis(20)))
+        .isInstanceOf(IllegalStateException.class);
+  }
+
+  @Test
+  void aHungSinkDoesNotBlockClose() throws Exception {
+    java.util.concurrent.CountDownLatch hang = new java.util.concurrent.CountDownLatch(1);
+    AnchorSink hung =
+        new AnchorSink() {
+          @Override
+          public void publish(SignedAnchor a) {
+            try {
+              hang.await();
+            } catch (InterruptedException e) {
+              Thread.currentThread().interrupt();
+            }
+          }
+
+          @Override
+          public Optional<SignedAnchor> latest() {
+            return Optional.empty();
+          }
+        };
+    AnchorService s = newService(hung, signer);
+    appendOne();
+    Thread t = new Thread(() -> s.anchorNow());
+    t.setDaemon(true);
+    t.start();
+    Thread.sleep(300); // t is now stuck inside publish
+    appendOne();
+    try {
+      org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(Duration.ofSeconds(15), s::close);
+      assertThat(anchorRows()).isEqualTo(2); // the final anchor is stored even if it was not published
+    } finally {
+      hang.countDown();
+      t.join(5000);
+    }
   }
 }
