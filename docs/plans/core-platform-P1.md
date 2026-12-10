@@ -204,6 +204,16 @@ Ruling: after the pass limit (100) the verifier throws IllegalStateException ("i
 At a4aa717 all five fixes were confirmed and 9 of 10 mutants were killed (756 tests green). One required item remains: a raw-SQL test that the UPDATE trigger rejects changes to created_at, subject_id and state_key on a live row. Non-blocking: tighten the revival rule (`NEW.created_at = NEW.updated_at`). Note that the size cap is 65536 UTF-16 code units, not bytes. Sent back to dev-memory.
 R1 and the non-blocking items were added at e5898ed (R1 fails when the trigger clause is removed, on both engines). Merged as 3fc7b8f; main clean verify: 760 tests, 0 failures, 0 skipped.
 
+## CP-P1-18 review (2026-12-10)
+
+CHANGES REQUIRED at 109e2cc (884 tests green rebased on cdea2b4; 7 of 8 mutants killed; promotion logic, rulings 1-3 and concurrency are correct).
+- R1: `factKeyIsUnique` passes even when the unique index is dropped, so it must test the unique key itself.
+- R2: on PostgreSQL only, a predicate longer than about 2700 bytes breaks the unique index (parity break). Decision: cap the predicate at 256 code points in `FactService.write()`, plus a CHECK on `facts` and `fact_proposals` in V6. Sent back to dev-memory.
+
+Carried forward:
+- CP-P1-23: move `SavepointTransactionProvider` into main code; sqlite-jdbc `setSavepoint()` leaves autoCommit=false on the writer connection.
+- CP-P1-36 (ForgetService): delete in this order: fact_versions, then facts, then fact_proposals. If a version links to another subject's proposal, fail loudly; never skip it.
+
 ## Memory migration numbers (2026-12-10)
 
-V1 chunks (CP-P1-08) · V2 knowledge graph (CP-P1-16) · V3 retired · V4 approvals (CP-P1-20) · V5 working state (CP-P1-19) · V6 proposal link + unique fact key (CP-P1-18). Flyway runs with outOfOrder=false, so branches must merge in version order.
+V1 chunks (CP-P1-08) · V2 knowledge graph (CP-P1-16) · V3 retired · V4 approvals (CP-P1-20) · V5 working state (CP-P1-19) · V6 proposal link + unique fact key (CP-P1-18) · V7 reserved for CP-P1-12 (vec0 metadata columns). Flyway runs with outOfOrder=false, so branches must merge in version order.
