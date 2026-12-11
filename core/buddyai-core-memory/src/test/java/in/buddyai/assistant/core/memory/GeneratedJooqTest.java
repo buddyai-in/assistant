@@ -39,6 +39,13 @@ class GeneratedJooqTest {
   }
 
   @Test
+  void factVersionsCarryTheNullableProposalLink() {
+    assertThat(Tables.FACT_VERSIONS.PROPOSAL_ID.getDataType().nullable()).isTrue();
+    assertThat(Tables.FACT_VERSIONS.getReferences())
+        .anyMatch(r -> r.getKey().getTable().equals(Tables.FACT_PROPOSALS));
+  }
+
+  @Test
   void virtualTablesAreNotGenerated() {
     assertThat(Tables.class.getDeclaredFields())
         .extracting(java.lang.reflect.Field::getName)

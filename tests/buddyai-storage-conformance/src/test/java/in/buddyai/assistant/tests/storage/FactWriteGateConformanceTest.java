@@ -8,6 +8,7 @@ import in.buddyai.assistant.contracts.trust.PrivacyClass;
 import in.buddyai.assistant.contracts.trust.Provenance;
 import in.buddyai.assistant.contracts.trust.Taint;
 import in.buddyai.assistant.contracts.trust.TrustLevel;
+import in.buddyai.assistant.core.memory.DecisionResult;
 import in.buddyai.assistant.core.memory.FactDeniedException;
 import in.buddyai.assistant.core.memory.FactService;
 import in.buddyai.assistant.core.memory.FactService.WriteResult;
@@ -138,7 +139,7 @@ abstract class FactWriteGateConformanceTest {
     return with(s -> s.pendingProposals("owner"));
   }
 
-  Optional<WriteResult> decideP(String subject, String id, Provenance who, boolean accept)
+  DecisionResult decideP(String subject, String id, Provenance who, boolean accept)
       throws Exception {
     return with(s -> s.decide(subject, id, who, accept));
   }
@@ -303,14 +304,15 @@ abstract class FactWriteGateConformanceTest {
     entity();
     WriteResult.Proposed p = (WriteResult.Proposed) write(untrusted(), "2000-05-05");
     Provenance owner = prov("surface:chat", TrustLevel.TRUSTED_USER);
-    Optional<WriteResult> r = decideP("owner", p.proposalId(), owner, true);
-    assertThat(r).isPresent();
-    WriteResult.Canonical c = (WriteResult.Canonical) r.get();
+    DecisionResult r = decideP("owner", p.proposalId(), owner, true);
+    assertThat(r).isInstanceOf(DecisionResult.Accepted.class);
+    WriteResult.Canonical c = ((DecisionResult.Accepted) r).canonical();
     FactVersion v = cur(c.factId()).orElseThrow();
     assertThat(v.value()).isEqualTo("2000-05-05");
     assertThat(v.trust()).isEqualTo(TrustLevel.TRUSTED_USER);
     assertThat(pending()).isEmpty();
-    assertThat(decideP("owner", p.proposalId(), owner, true)).isEmpty();
+    assertThat(decideP("owner", p.proposalId(), owner, true))
+        .isInstanceOf(DecisionResult.AlreadyDecided.class);
     assertThat(count("fact_versions")).isEqualTo(1);
   }
 
@@ -319,8 +321,10 @@ abstract class FactWriteGateConformanceTest {
     entity();
     WriteResult.Proposed p = (WriteResult.Proposed) write(untrusted(), "v");
     Provenance owner = prov("surface:chat", TrustLevel.TRUSTED_USER);
-    assertThat(decideP("owner", p.proposalId(), owner, false)).isEmpty();
-    assertThat(decideP("owner", p.proposalId(), owner, true)).isEmpty();
+    assertThat(decideP("owner", p.proposalId(), owner, false))
+        .isInstanceOf(DecisionResult.Rejected.class);
+    assertThat(decideP("owner", p.proposalId(), owner, true))
+        .isInstanceOf(DecisionResult.AlreadyDecided.class);
     assertThat(count("facts")).isZero();
     assertThat(count("fact_versions")).isZero();
   }
@@ -355,7 +359,8 @@ abstract class FactWriteGateConformanceTest {
     entity();
     WriteResult.Proposed p = (WriteResult.Proposed) write(untrusted(), "v");
     Provenance owner = prov("surface:chat", TrustLevel.TRUSTED_USER);
-    assertThat(decideP("someone-else", p.proposalId(), owner, true)).isEmpty();
+    assertThat(decideP("someone-else", p.proposalId(), owner, true))
+        .isInstanceOf(DecisionResult.NotFound.class);
     assertThat(pending()).hasSize(1);
   }
 
