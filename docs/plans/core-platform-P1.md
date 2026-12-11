@@ -214,6 +214,21 @@ Carried forward:
 - CP-P1-23: move `SavepointTransactionProvider` into main code; sqlite-jdbc `setSavepoint()` leaves autoCommit=false on the writer connection.
 - CP-P1-36 (ForgetService): delete in this order: fact_versions, then facts, then fact_proposals. If a version links to another subject's proposal, fail loudly; never skip it.
 
+## CP-P1-33 review (2026-12-11)
+
+CHANGES REQUIRED at 0601a05. The design is sound, all 7 mutants were killed, and 913 tests are green on the rebase. Blocking: `DirectoryAnchorSink.latest()` skipped a corrupt newest file and fell back to an older anchor, which hid a rollback (probe: VERIFIED at anchorSeq=3 after a restore to seq 5). Sent back to dev-audit with R1–R4.
+
+Rulings:
+- Q1: a newest anchor with an invalid signature is ANCHOR_FORGED, with no fallback to an older anchor (ADR-007 §4). Fail-closed DoS by anyone who can write to the sink is accepted.
+- Q2: an empty mount point must not look like a fresh sink. The per-install directory, created only by an explicit `provision()`, is the marker. In scope for CP-P1-33.
+- Q3: SINK_UNAVAILABLE and NO_ANCHOR do not block boot; the chain is fully verified instead.
+- Q4: a corrupt or misnamed newest file is ANCHOR_FORGED. An I/O error is inconclusive (fail closed). Never skip it. Publishing is temp, then fsync, then createLink, so our own crash can't leave a torn final file.
+
+Added to CP-P1-34 acceptance:
+- Start the background full verify at boot. A boot VERIFIED after an anchor covers only records after anchorSeq. Test: a prefix tamper behind the anchor reaches LOCKED_DOWN through the full verify.
+- Health/ops WARNING (not lockdown), exposed in IntegrityStatus, for SINK_UNAVAILABLE, and for NO_ANCHOR while `audit_anchors` has rows.
+- Document and test recovery from a FORGED incident: the owner moves the bad file out of the sink (manual in P1) before the acknowledgement, which needs the anchor check to pass.
+
 ## Memory migration numbers (2026-12-10)
 
 V1 chunks (CP-P1-08) · V2 knowledge graph (CP-P1-16) · V3 retired · V4 approvals (CP-P1-20) · V5 working state (CP-P1-19) · V6 proposal link + unique fact key (CP-P1-18) · V7 reserved for CP-P1-12 (vec0 metadata columns). Flyway runs with outOfOrder=false, so branches must merge in version order.
