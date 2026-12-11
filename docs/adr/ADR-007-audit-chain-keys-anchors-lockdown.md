@@ -141,3 +141,87 @@ Binding rules (audit-spec §2 is updated to match):
 3. Order in `append`: redact `NEVER_LOG` pointers against the producer's payload; then, if `correlationId` is not null, add the top-level member `"correlationId":"<ULID>"`; then JCS, check the 16 KiB limit, and encrypt. A pointer cannot target `/correlationId`, because it would match nothing and is rejected under Amendment 1 ruling 5.
 4. When `correlationId` is null, the member is absent (not `null`).
 5. Decrypting a record gives back the correlation id from the payload. A record whose key is destroyed has none.
+
+## Amendment 3 (2026-12-11): the exported API surface of core-audit
+
+Raised by the tl-core-platform review of CP-P1-30 (branch `core-platform/CP-P1-30-audit-api`, a94abca), which adds ArchUnit rule 9 `rule9AuditInternalsOnlyViaApi` in `tests/buddyai-architecture-tests`. §3 names one exported package but does not say who may use the others, where the §5 integrity types live, or how core-memory reaches the audit side of a forget (ADR-008 §1 step 2). This amendment settles all three. Where §3 or §5 differ, this amendment wins.
+
+### Ruling 1: `core.audit.api` is the only exported package (rule 9)
+
+- Classes outside `in.buddyai.assistant.core.audit..`, `in.buddyai.assistant.core.app..` and `in.buddyai.assistant.tests..` may depend only on `in.buddyai.assistant.core.audit.api` (and its subpackages, of which there are none). `chain`, `keys`, `crypto`, `anchor`, `spi` and the jOOQ `db` package are internal.
+- **Exempt:** core-app, because the P2 broker-backed `KeyEncryptionKeyProvider` and `AnchorSigner` adapters and the P4 mesh `AnchorSink` adapter live there and implement `spi` types; and `tests/*`, because conformance and red-team tests tamper with internals on purpose.
+- **Not exempt:** every other module, core-security and core-memory included. ADR-001 lets them depend on the core-audit *artifact*; rule 9 narrows that to the *package*. It is stricter than ADR-001, and both apply.
+- Rule 9 is ArchUnit-only. maven-enforcer works per artifact and cannot express it.
+- Adding a type to `core.audit.api`, or a new exported package, is an architect decision recorded as an amendment here, the same as for `buddyai-contracts`.
+- Consequence: an exception thrown across the boundary must be an `api` type or a JDK, common, contracts or core-storage type. `KeyDestroyedException` and `KeyUnwrapException` stay in `keys` because no caller outside core-audit sees them in P1. When a read API arrives (the P3 activity log), its exceptions move to or are declared in `api` in that amendment.
+
+**Accepted as the TL ruled.**
+
+### Ruling 2: integrity types in `api` (CP-P1-34)
+
+Nothing is re-exported now. CP-P1-34 adds to `core.audit.api`:
+
+```java
+public enum IntegrityStatus { VERIFYING, OK, LOCKED_DOWN }
+
+public enum IntegrityWarning { SINK_UNAVAILABLE, NO_ANCHOR, VERIFY_INCONCLUSIVE }
+
+public record IntegrityIncident(String incidentId, String kind,
+                                @Nullable Long firstBadSeq, @Nullable Instant detectedAt) {}
+
+public enum AcknowledgeOutcome {
+  ACKNOWLEDGED, NOT_FOUND, ALREADY_CLOSED, REFUSED_PROVENANCE,
+  VERIFY_FAILED, ANCHOR_CHECK_FAILED, INCONCLUSIVE
+}
+
+public interface IntegrityGuard {
+  IntegrityStatus status();
+  List<IntegrityIncident> openIncidents();     // in file order; empty when none is open
+  Set<IntegrityWarning> warnings();            // health/ops only, never lockdown
+  AcknowledgeOutcome acknowledge(String incidentId, Provenance provenance);
+}
+```
+
+Internal (not exported): `AuditIntegrityGuard` (the implementation, plus its boot and schedule entry points, which only core-app calls), `VerificationResult`, `ChainVerifier`, `IncidentLog`, `AnchorVerifier` and its result type.
+
+Adjustments to the TL ruling, with reasons:
+
+1. **`warnings()` is added; `IntegrityStatus` stays three values.** The CP-P1-33 review put a health/ops WARNING "in IntegrityStatus" for `SINK_UNAVAILABLE` and for `NO_ANCHOR` while `audit_anchors` has rows. A fourth status value would make policy (P2) handle a state that must not change tier gating. Warnings go in a separate set. `VERIFY_INCONCLUSIVE` covers the CP-P1-31 ruling: 3 consecutive inconclusive background verifies, or no conclusive verify inside the window.
+2. **`incidentId` and `kind` are strings, `detectedAt` is nullable.** Amendment 1 ruling 3 says a line that does not parse, or has an unknown `kind` or `v`, is an open incident. Such a line has no trustworthy id, kind or time, but the owner must still be able to acknowledge it. Rule: a well-formed line's `incidentId` is its ULID string and `kind` its code. An unreadable line at 1-based line number `n` is reported as `incidentId = "line-<n>-<first 16 hex of SHA-256 of the raw line bytes>"`, `kind = "UNREADABLE"`, `firstBadSeq` and `detectedAt` null. Its `CLOSED` line carries that id. The id is derived, so no write happens on read and it is the same across restarts. dev-audit adds `UNREADABLE` to audit-spec's incident kinds as a reader-only kind (never written as a `kind`).
+3. **`acknowledge` returns `AcknowledgeOutcome` and does not throw** for the expected refusals, so the P3 UI can tell the owner why. `REFUSED_PROVENANCE` is anything other than `TRUSTED_USER`. `VERIFY_FAILED` means the fresh full verify found tampering, which also records a new incident. `INCONCLUSIVE` means the verifier hit its pass limit (CP-P1-31 ruling); nothing changes and the owner retries. Calling `acknowledge` on an `ANCHOR_ROLLBACK` incident is the owner's acceptance of the rollback (Amendment 1 ruling 7). Status returns to `OK` only when no incident is open.
+4. **P2 policy reads `VERIFYING` as not `OK`.** It denies `TIER_1` and `TIER_2` exactly as for `LOCKED_DOWN` (fail closed). §5 only named `LOCKED_DOWN`.
+
+CP-P1-34 acceptance adds a rule 9 **good** fixture: a class in `core.security` that uses only `IntegrityGuard`, `IntegrityStatus` and `IntegrityIncident` passes rule 9, and a **bad** fixture where the same class uses `chain.VerificationResult` fails it.
+
+### Ruling 3: the forget port `SubjectForgetter` (CP-P1-35)
+
+```java
+package in.buddyai.assistant.core.audit.api;
+
+public interface SubjectForgetter {
+  /** Destroys every data key of the subject and records subject.forgotten, in the caller's unit. */
+  List<Ulid> forget(Tx tx, SubjectRef subject);
+}
+```
+
+It is not a bare key destroyer. ADR-008 §1 step 2 requires the key deletion and the `subject.forgotten` record in one unit, and a separate "destroy keys" call would let a caller commit one without the other. Behaviour:
+
+- Accepts only `SubjectRef.Entity` in P1. `owner()` and `system()` throw `IllegalArgumentException` and nothing is written (ADR-008 §1).
+- Deletes every `subject_keys` row of the subject.
+- Appends exactly one `subject.forgotten` record under the `system` key. The payload is `{"keyIds":[...]}`: the destroyed key ids in ascending order, nothing else. It carries **no subject id**: putting the entity ULID next to the key ids would re-link the shredded records to the person, which §1 and Amendment 2 avoid. No `correlationId` either.
+- Returns the destroyed key ids. When the subject has no keys left, it still appends the record with an empty list. That only happens on a second, separate forget request, never on a resume (next point).
+- Runs in the caller's `Tx`, which must be `Durability.FULL`, like `AuditLog.append(Tx, …)`. CP-P1-36 commits it together with the `forget_requests` transition to `KEYS_DESTROYED`. A crash before that commit rolls back all three, and the resume runs it once more. A crash after it finds `KEYS_DESTROYED` and skips it. So forget resumes with no duplicate event.
+- Under lockdown it throws `StorageLockedDownException` like any write.
+
+**Accepted as the TL ruled**, with the payload shape, the empty-list case and "no subject id" made explicit.
+
+CP-P1-35 acceptance adds a rule 9 **good** fixture (a `core.memory` class uses `SubjectForgetter`) and a **bad** fixture (a `core.memory` class uses `keys.SubjectKeyStore`).
+
+### Ruling 4: core-security uses `append(entry)` only (note for tl-security)
+
+`AuditLog.append(Tx, …)` takes `in.buddyai.assistant.core.storage.Tx`, and core-security may not depend on core-storage (ADR-001 Amendment 4, ADR-006). core-security can therefore only call `append(entry)`, which runs in its own unit. If P2 needs a state change and its audit record to be atomic (approval granted, consumed, expired), the state change belongs in a core-memory service that owns those tables (memory V4) and appends with `append(tx, …)` in its own unit. core-security calls that service. No `Tx` abstraction is added to `api` for this. **Accepted as the TL ruled.**
+
+### Consequences
+
+- Rule 9 now lists the full surface. Any new export goes through this ADR.
+- The integrity and forget types are exported only once CP-P1-34 and CP-P1-35 merge. Until then, callers outside core-audit have nothing to use, which is correct: P1 has none.
