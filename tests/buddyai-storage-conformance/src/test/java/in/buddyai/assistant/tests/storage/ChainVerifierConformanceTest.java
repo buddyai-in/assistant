@@ -357,7 +357,20 @@ abstract class ChainVerifierConformanceTest {
     System.err.println("verified " + total + " records in " + ms + " ms");
     assertThat(r.ok()).isTrue();
     assertThat(r.recordsVerified()).isEqualTo(total);
-    assertThat(ms).isLessThan(10_000);
+    assertThat(ms).isLessThan(perfBudgetMs());
+  }
+
+  /**
+   * The ADR budget (10 s) is enforced strictly in CI, where the runner is not shared. Local builds
+   * often run several reactors and PostgreSQL containers at once, so they get a looser ceiling that
+   * still catches a real regression. Override with -Dbuddyai.perf.chainBudgetMs=...
+   */
+  static long perfBudgetMs() {
+    String override = System.getProperty("buddyai.perf.chainBudgetMs");
+    if (override != null) {
+      return Long.parseLong(override);
+    }
+    return System.getenv("CI") != null ? 10_000 : 30_000;
   }
 
   @Test
