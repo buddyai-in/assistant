@@ -11,3 +11,31 @@ CREATE INDEX idx_fact_versions_proposal ON fact_versions (proposal_id);
 /* [jooq ignore start] */
 CREATE UNIQUE INDEX uq_facts_key ON facts (subject_id, entity_id, predicate);
 /* [jooq ignore stop] */
+
+-- Predicate cap: 256 Unicode code points (SQLite length() counts characters). SQLite cannot ADD CONSTRAINT CHECK,
+-- so triggers enforce it. The PostgreSQL twin uses CHECK constraints.
+/* [jooq ignore start] */
+CREATE TRIGGER facts_predicate_len_insert BEFORE INSERT ON facts
+WHEN length(NEW.predicate) > 256
+BEGIN
+  SELECT RAISE(ABORT, 'facts: predicate longer than 256 code points');
+END;
+
+CREATE TRIGGER facts_predicate_len_update BEFORE UPDATE OF predicate ON facts
+WHEN length(NEW.predicate) > 256
+BEGIN
+  SELECT RAISE(ABORT, 'facts: predicate longer than 256 code points');
+END;
+
+CREATE TRIGGER fact_proposals_predicate_len_insert BEFORE INSERT ON fact_proposals
+WHEN length(NEW.predicate) > 256
+BEGIN
+  SELECT RAISE(ABORT, 'fact_proposals: predicate longer than 256 code points');
+END;
+
+CREATE TRIGGER fact_proposals_predicate_len_update BEFORE UPDATE OF predicate ON fact_proposals
+WHEN length(NEW.predicate) > 256
+BEGIN
+  SELECT RAISE(ABORT, 'fact_proposals: predicate longer than 256 code points');
+END;
+/* [jooq ignore stop] */

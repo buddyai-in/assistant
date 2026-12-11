@@ -266,18 +266,144 @@ abstract class FactPromotionConformanceTest {
     assertThat(count("fact_versions")).isEqualTo(1);
   }
 
+  /** True when e is the engine's unique-constraint violation (and nothing else). */
+  static boolean isUniqueViolation(SQLException e) {
+    if (e instanceof org.sqlite.SQLiteException se) {
+      return se.getResultCode() == org.sqlite.SQLiteErrorCode.SQLITE_CONSTRAINT_UNIQUE;
+    }
+    return "23505".equals(e.getSQLState());
+  }
+
+  /** One transaction: a fact row plus its version 1, so the deferred pointer FK is satisfied. */
+  void insertFactWithVersion(String factId, String predicate) throws SQLException {
+    String falseLit = jooqDialect() == SQLDialect.POSTGRES ? "FALSE" : "0";
+    try (Connection c = runtime().writeDataSource().getConnection()) {
+      c.setAutoCommit(false);
+      try {
+        try (PreparedStatement ps =
+            c.prepareStatement(
+                "INSERT INTO facts (id, subject_id, entity_id, predicate, current_version, "
+                    + "created_at) VALUES (?, 'owner', ?, ?, 1, 1)")) {
+          ps.setString(1, factId);
+          ps.setString(2, ENTITY);
+          ps.setString(3, predicate);
+          ps.executeUpdate();
+        }
+        try (PreparedStatement ps =
+            c.prepareStatement(
+                "INSERT INTO fact_versions (fact_id, version, value, trust_level, source, "
+                    + "valid_from, retracted, created_at) VALUES (?, 1, 'x', 'TRUSTED_USER', "
+                    + "'surface:chat', 1, "
+                    + falseLit
+                    + ", 1)")) {
+          ps.setString(1, factId);
+          ps.executeUpdate();
+        }
+        c.commit();
+      } catch (SQLException e) {
+        c.rollback();
+        throw e;
+      }
+    }
+  }
+
   @Test
   void factKeyIsUnique() throws Exception {
     entity();
     writeTrusted("v", OWNER);
+    // The same shape with a different predicate succeeds, so only the key can reject the next one.
+    insertFactWithVersion("01HZX0000000000000000000F1", "other");
+    assertThatThrownBy(() -> insertFactWithVersion("01HZX0000000000000000000F2", "birthday"))
+        .isInstanceOfSatisfying(
+            SQLException.class,
+            e -> assertThat(isUniqueViolation(e)).as("unique violation: %s", e).isTrue());
+    assertThat(count("facts")).isEqualTo(2);
+  }
+
+  // ---- predicate cap: 256 Unicode code points ---------------------------------------------------
+
+  /** 256 code points, 259 UTF-16 units: 250 two-byte chars, 3 astral chars, 3 ASCII. */
+  static String predicate256() {
+    String p = "\u00e9".repeat(250) + "\uD83D\uDE00".repeat(3) + "abc";
+    assertThat(p.codePointCount(0, p.length())).isEqualTo(256);
+    return p;
+  }
+
+  static String predicate257() {
+    return predicate256() + "z";
+  }
+
+  @Test
+  void predicateOf256CodePointsIsAcceptedAndRoundTrips() throws Exception {
+    entity();
+    String pred = predicate256();
+    WriteResult.Canonical c =
+        (WriteResult.Canonical)
+            with(s -> s.write("owner", ENTITY, pred, "v", Taint.of(OWNER)));
+    assertThat(scalar("SELECT predicate FROM facts WHERE id = '" + c.factId() + "'"))
+        .isEqualTo(pred);
+    with(
+        s ->
+            s.write(
+                "owner",
+                ENTITY,
+                pred,
+                "w",
+                Taint.of(prov("connector:mail", TrustLevel.UNTRUSTED_EXTERNAL))));
+    assertThat(count("fact_proposals")).isEqualTo(1);
+  }
+
+  @Test
+  void predicateOf257CodePointsIsRejectedBeforeAnythingIsStored() throws Exception {
+    entity();
+    String pred = predicate257();
+    assertThatThrownBy(
+            () -> with(s -> s.write("owner", ENTITY, pred, "v", Taint.of(OWNER))))
+        .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(
             () ->
-                exec(
-                    "INSERT INTO facts (id, subject_id, entity_id, predicate, current_version, "
-                        + "created_at) VALUES ('01HZX0000000000000000000F2', 'owner', ?, "
-                        + "'birthday', 1, 1)",
-                    ENTITY))
+                with(
+                    s ->
+                        s.write(
+                            "owner",
+                            ENTITY,
+                            pred,
+                            "v",
+                            Taint.of(prov("connector:mail", TrustLevel.UNTRUSTED_EXTERNAL)))))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(count("facts")).isZero();
+    assertThat(count("fact_proposals")).isZero();
+  }
+
+  @Test
+  void rawFactWith257CodePointsIsRejectedByTheCheck() throws Exception {
+    entity();
+    insertFactWithVersion("01HZX0000000000000000000F3", predicate256());
+    assertThatThrownBy(() -> insertFactWithVersion("01HZX0000000000000000000F4", predicate257()))
         .isInstanceOf(SQLException.class);
     assertThat(count("facts")).isEqualTo(1);
+  }
+
+  @Test
+  void rawProposalWith257CodePointsIsRejectedByTheCheck() throws Exception {
+    entity();
+    String sql =
+        "INSERT INTO fact_proposals (id, subject_id, entity_id, predicate, value, trust_level, "
+            + "source, status, created_at) VALUES (?, 'owner', ?, ?, 'v', 'UNTRUSTED_EXTERNAL', "
+            + "'connector:mail', 'PENDING', 1)";
+    exec(sql, "01HZX0000000000000000000P1", ENTITY, predicate256());
+    assertThatThrownBy(() -> exec(sql, "01HZX0000000000000000000P2", ENTITY, predicate257()))
+        .isInstanceOf(SQLException.class);
+    assertThat(count("fact_proposals")).isEqualTo(1);
+  }
+
+  @Test
+  void updatingAPredicateBeyondTheCapIsRejected() throws Exception {
+    entity();
+    writeTrusted("v", OWNER);
+    String longPred = predicate257();
+    assertThatThrownBy(() -> exec("UPDATE facts SET predicate = ?", longPred))
+        .isInstanceOf(SQLException.class);
+    assertThat(scalar("SELECT predicate FROM facts")).isEqualTo("birthday");
   }
 }

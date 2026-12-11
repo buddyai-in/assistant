@@ -9,3 +9,7 @@ CREATE INDEX idx_fact_versions_proposal ON fact_versions (proposal_id);
 /* [jooq ignore start] */
 CREATE UNIQUE INDEX uq_facts_key ON facts (subject_id, entity_id, predicate);
 /* [jooq ignore stop] */
+
+-- Predicate cap: 256 Unicode code points (length() counts characters). Keeps uq_facts_key within the btree row limit.
+ALTER TABLE facts ADD CONSTRAINT facts_predicate_len CHECK (length(predicate) <= 256);
+ALTER TABLE fact_proposals ADD CONSTRAINT fact_proposals_predicate_len CHECK (length(predicate) <= 256);

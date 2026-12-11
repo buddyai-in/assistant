@@ -42,6 +42,9 @@ public final class FactService {
     record Proposed(String proposalId) implements WriteResult {}
   }
 
+  /** Longest predicate, in Unicode code points. Mirrors the V6 CHECK / trigger on both engines. */
+  public static final int MAX_PREDICATE_CODE_POINTS = 256;
+
   private final DSLContext dsl;
   private final InstantSource clock;
   private final RandomGenerator rng;
@@ -74,6 +77,11 @@ public final class FactService {
     Objects.requireNonNull(predicate, "predicate");
     Objects.requireNonNull(value, "value");
     Objects.requireNonNull(taint, "taint");
+    int codePoints = predicate.codePointCount(0, predicate.length());
+    if (codePoints > MAX_PREDICATE_CODE_POINTS) {
+      throw new IllegalArgumentException(
+          "predicate is " + codePoints + " code points; the limit is " + MAX_PREDICATE_CODE_POINTS);
+    }
     TrustLevel min = taint.minTrust();
     Provenance basis = basis(taint, min);
     return dsl.transactionResult(
