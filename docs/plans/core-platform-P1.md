@@ -243,6 +243,21 @@ Non-blocking nits for dev-audit:
 
 Build note (2026-12-11): the 100k-record verify budget is 10 s in CI (`CI` env set) and 30 s on shared local machines, overridable with `-Dbuddyai.perf.chainBudgetMs`. Parallel agent builds had pushed it to 20–42 s.
 
+## CP-P1-12 review (2026-12-11)
+
+CHANGES REQUIRED at 88f5648 (912 tests green rebased; 4 of 9 mutants survived). Safety holds: out-of-scope chunks never come back. Problems:
+- On PostgreSQL, HNSW with a filter can return fewer than k rows, even 0, whatever the iterative_scan mode (pgvector 1.0.0). The tests never used the index.
+- Each arm's privacy filter isn't proven on its own.
+- The ordinal encoding isn't pinned.
+- There is no PostgreSQL V7 upgrade test.
+
+Sent back to dev-memory as R1–R6.
+
+Decisions:
+- When HNSW returns fewer than k rows, PostgreSQL falls back to an exact search (index scan off) in the same transaction. Accepted at personal scale. A partial HNSW index per scope is deferred to the P2 storage-performance backlog, along with the FTS-by-rowid item (which needs an INTEGER surrogate key on `memory_chunks`).
+- ChunkIngest indexes `searchText`. If that is blank, it stores and indexes the tokenised content.
+- Any future re-label API must update `memory_chunk_vectors` in the same transaction, with a conformance test. CP-P1-15 must use the 2-argument upsert, which copies labels from the chunk row.
+
 ## Memory migration numbers (2026-12-10)
 
 V1 chunks (CP-P1-08) · V2 knowledge graph (CP-P1-16) · V3 retired · V4 approvals (CP-P1-20) · V5 working state (CP-P1-19) · V6 proposal link + unique fact key (CP-P1-18) · V7 reserved for CP-P1-12 (vec0 metadata columns) · V8 reserved for CP-P1-21 (standing approvals). Flyway runs with outOfOrder=false, so branches must merge in version order.
