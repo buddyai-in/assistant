@@ -5,6 +5,7 @@ import in.buddyai.assistant.common.json.CanonicalJson;
 import in.buddyai.assistant.common.id.Ulid;
 import in.buddyai.assistant.core.audit.spi.AnchorSink;
 import in.buddyai.assistant.core.audit.spi.AnchorSinkUnavailableException;
+import in.buddyai.assistant.core.audit.spi.MalformedAnchorException;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
@@ -16,6 +17,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.security.SecureRandom;
+import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.Objects;
 import java.util.Optional;
@@ -34,12 +36,18 @@ import tools.jackson.databind.node.ObjectNode;
  * hard-linked into place, so a reader sees a whole file or none. An existing anchor is never replaced.
  *
  * <p>Anchors live in {@code <root>/<installId>/}, so two installs sharing one disk never see each
- * other's files. The root is never created: a missing or non-directory root (an unmounted disk) is
- * reported as {@link AnchorSinkUnavailableException}, not as an empty sink, because anchors written to
- * the boot disk under an unmounted mount point would defeat the purpose. Only the per-install
- * directory under an existing root is created, on the first publish. (An unmounted mount point that
- * still exists as an empty directory cannot be told apart from a fresh disk; see the open question in
- * the CP-P1-33 report.)
+ * other's files. That directory is the marker that the sink was set up: {@link #provision} creates
+ * it once, at install or setup time, and {@code publish} and {@code latest} throw
+ * {@link AnchorSinkUnavailableException} when the root or the directory is missing. An unmounted disk
+ * leaves its mount point as an empty directory; it must not look like a fresh sink, and anchors must
+ * not pile up on the boot disk under it. {@code latest()} is empty only for a provisioned sink with
+ * nothing published.
+ *
+ * <p>{@code latest()} takes the highest {@code anchor-<20 digits>.json} by name and never skips it.
+ * If that file cannot be decoded, or its name disagrees with its seq, it throws
+ * {@link MalformedAnchorException} (the verifier reports {@code ANCHOR_FORGED}); a read error throws
+ * {@link IllegalStateException} (inconclusive, fails closed). Other file names, such as
+ * {@code .tmp-*}, are ignored.
  */
 public final class DirectoryAnchorSink implements AnchorSink {
 
@@ -65,9 +73,38 @@ public final class DirectoryAnchorSink implements AnchorSink {
     this.linker = Objects.requireNonNull(linker, "linker");
   }
 
-  private void requireRoot() {
+  /**
+   * Creates {@code <root>/<installId>/}. Call it once, at install or setup time, with the second
+   * device mounted. The root must already exist; it is never created. Idempotent.
+   */
+  public static void provision(Path root, Ulid installId) {
+    Objects.requireNonNull(root, "root");
+    Objects.requireNonNull(installId, "installId");
+    Path r = root.toAbsolutePath();
+    if (!Files.isDirectory(r)) {
+      throw new AnchorSinkUnavailableException("anchor directory is not available: " + r);
+    }
+    Path ns = r.resolve(installId.value());
+    try {
+      if (!Files.isDirectory(ns)) {
+        Files.createDirectory(ns);
+      }
+    } catch (IOException e) {
+      throw new IllegalStateException("could not provision " + ns, e);
+    }
+  }
+
+  /**
+   * The per-install directory is the marker that the sink was set up: an unmounted disk leaves its
+   * mount point behind as an empty directory, which must not look like a fresh sink.
+   */
+  private void requireNamespace() {
     if (!Files.isDirectory(root)) {
       throw new AnchorSinkUnavailableException("anchor directory is not available: " + root);
+    }
+    if (!Files.isDirectory(dir)) {
+      throw new AnchorSinkUnavailableException(
+          "anchor directory " + root + " is not provisioned for this install (disk not mounted?)");
     }
   }
 
@@ -83,11 +120,9 @@ public final class DirectoryAnchorSink implements AnchorSink {
     Path target = dir.resolve(fileName(seq));
     Path tmp = dir.resolve(".tmp-" + Long.toHexString(RANDOM.nextLong()));
     try {
-      // Never create the root: an unmounted USB disk would otherwise put anchors on the boot disk.
-      requireRoot();
-      if (!Files.isDirectory(dir)) {
-        Files.createDirectory(dir);
-      }
+      // Never create anything above the files: an unmounted USB disk would otherwise collect
+      // anchors on the boot disk. Setup calls provision().
+      requireNamespace();
       if (Files.exists(target)) {
         checkSame(target, content, seq);
         return; // idempotent retry of the same anchor
@@ -135,20 +170,18 @@ public final class DirectoryAnchorSink implements AnchorSink {
 
   @Override
   public Optional<SignedAnchor> latest() {
-    requireRoot();
-    if (!Files.isDirectory(dir)) {
-      return Optional.empty(); // reachable root, nothing published by this install yet
-    }
+    requireNamespace();
+    Path newest;
     try (Stream<Path> files = Files.list(dir)) {
-      return files
-          .filter(p -> NAME.matcher(p.getFileName().toString()).matches())
-          .sorted((a, b) -> b.getFileName().toString().compareTo(a.getFileName().toString()))
-          .map(this::readOrNull)
-          .filter(Objects::nonNull)
-          .findFirst();
+      newest =
+          files
+              .filter(p -> NAME.matcher(p.getFileName().toString()).matches())
+              .max(Comparator.comparing(p -> p.getFileName().toString()))
+              .orElse(null);
     } catch (IOException e) {
       throw new IllegalStateException("could not list " + dir, e);
     }
+    return newest == null ? Optional.empty() : Optional.of(read(newest));
   }
 
   private static byte[] render(SignedAnchor anchor) {
@@ -158,20 +191,36 @@ public final class DirectoryAnchorSink implements AnchorSink {
     return CanonicalJson.of(n).value().getBytes(StandardCharsets.UTF_8);
   }
 
-  /** The anchor in {@code file}, or null if it is unreadable or its name does not match its seq. */
-  private SignedAnchor readOrNull(Path file) {
+  /**
+   * The anchor in {@code file}. A file that cannot be decoded, or whose name disagrees with its seq,
+   * is {@link MalformedAnchorException}; a read error is {@link IllegalStateException}. Never null,
+   * never a skip: hiding the newest anchor would hide a rollback.
+   */
+  private SignedAnchor read(Path file) {
+    String name = file.getFileName().toString();
+    byte[] bytes;
     try {
-      JsonNode n =
-          BuddyJson.mapper().readTree(new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
-      SignedAnchor a =
+      bytes = Files.readAllBytes(file);
+    } catch (IOException e) {
+      throw new IllegalStateException("could not read the newest anchor " + name, e);
+    }
+    SignedAnchor a;
+    long seq;
+    try {
+      JsonNode n = BuddyJson.mapper().readTree(new String(bytes, StandardCharsets.UTF_8));
+      a =
           new SignedAnchor(
               n.get("statement").asString().getBytes(StandardCharsets.UTF_8),
               HexFormat.of().parseHex(n.get("signature").asString()));
-      long seq = a.parsed().seq();
-      return fileName(seq).equals(file.getFileName().toString()) ? a : null;
-    } catch (IOException | RuntimeException e) {
-      return null;
+      seq = a.parsed().seq();
+    } catch (RuntimeException e) {
+      throw new MalformedAnchorException("the newest anchor " + name + " cannot be decoded", e);
     }
+    if (!fileName(seq).equals(name)) {
+      throw new MalformedAnchorException(
+          "the newest anchor " + name + " carries seq " + seq + ", which does not match its name");
+    }
+    return a;
   }
 
   private void syncDirectory() {

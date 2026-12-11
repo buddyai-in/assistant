@@ -25,9 +25,17 @@ import org.jspecify.annotations.Nullable;
  *       still does not conclude the boot fails closed: writes stay closed, no lockdown, no incident.
  * </ul>
  *
+ * <p>An exception thrown while the {@link LockdownSwitch} is already set (a verifier locked down and
+ * then failed to record the incident) is {@code FAILED}, not retried.
+ *
  * <p>Only an exception is retried; a returned failure is never swallowed or retried. An unavailable
  * or empty anchor sink does not stop boot, the chain is then verified in full; the caller decides
  * whether to alert on {@code outcome.anchor().status()}.
+ *
+ * <p>Scope of {@code VERIFIED}: after a verified anchor only the records after {@code anchorSeq} were
+ * checked. Records up to the anchor are covered by the anchor hash alone, not re-hashed. The caller
+ * (CP-P1-34) must therefore start the background full chain verify at boot; {@code VERIFIED} here is
+ * not a statement about the older history.
  */
 public final class BootVerifier {
 
@@ -72,6 +80,7 @@ public final class BootVerifier {
   private final Duration initialBackoff;
   private final Duration maxBackoff;
   private final Sleeper sleeper;
+  private final LockdownSwitch lockdown;
 
   BootVerifier(
       AnchorStep anchorStep,
@@ -79,7 +88,8 @@ public final class BootVerifier {
       int maxAttempts,
       Duration initialBackoff,
       Duration maxBackoff,
-      Sleeper sleeper) {
+      Sleeper sleeper,
+      LockdownSwitch lockdown) {
     if (maxAttempts < 1) {
       throw new IllegalArgumentException("maxAttempts must be >= 1");
     }
@@ -89,6 +99,7 @@ public final class BootVerifier {
     this.initialBackoff = Objects.requireNonNull(initialBackoff, "initialBackoff");
     this.maxBackoff = Objects.requireNonNull(maxBackoff, "maxBackoff");
     this.sleeper = Objects.requireNonNull(sleeper, "sleeper");
+    this.lockdown = Objects.requireNonNull(lockdown, "lockdown");
   }
 
   public static BootVerifier of(
@@ -103,7 +114,8 @@ public final class BootVerifier {
         DEFAULT_MAX_ATTEMPTS,
         Duration.ofSeconds(1),
         Duration.ofSeconds(30),
-        d -> Thread.sleep(d));
+        d -> Thread.sleep(d),
+        lockdown);
   }
 
   /**
@@ -135,6 +147,13 @@ public final class BootVerifier {
       } catch (RuntimeException e) {
         // Inconclusive (pass limit, database read error): not tampering. Retry, then fail closed.
         error = String.valueOf(e.getMessage());
+        if (lockdown.isLockedDown()) {
+          // A verifier already set lockdown and then failed (for example the incident write threw).
+          // That is a failure, not an inconclusive read; a retry would only write duplicate incidents.
+          LOG.log(System.Logger.Level.ERROR,
+              "boot verification failed while locked down (attempt " + attempt + "): " + error);
+          return new Outcome(Status.FAILED, anchor, chain, attempt, error);
+        }
         LOG.log(System.Logger.Level.WARNING,
             "boot verification inconclusive (attempt " + attempt + " of " + maxAttempts + "): " + error);
       }

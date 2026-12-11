@@ -74,6 +74,7 @@ abstract class AnchorVerifyConformanceTest {
   void openAll() throws Exception {
     scratch = Files.createTempDirectory("buddyai-anchorverify-");
     sinkRoot = Files.createDirectory(scratch.resolve("usb"));
+    DirectoryAnchorSink.provision(sinkRoot, installId);
     incidents = new IncidentLog(incidentFile(), clock, random);
     queue = WriterQueue.open(runtime(), lockdown);
     log = new ChainAuditLog(runtime(), queue, lockdown, kek, random, clock);
@@ -105,6 +106,10 @@ abstract class AnchorVerifyConformanceTest {
 
   Path incidentFile() {
     return scratch.resolve("integrity").resolve("incidents.jsonl");
+  }
+
+  static String anchorFile(long seq) {
+    return String.format("anchor-%020d.json", seq);
   }
 
   void appendEvents(int n) {
@@ -308,6 +313,43 @@ abstract class AnchorVerifyConformanceTest {
   }
 
   @Test
+  void anUnreadableNewestAnchorOverARollbackIsForgedNotVerified() throws Exception {
+    appendEvents(3);
+    anchorNow(); // seq 3
+    appendEvents(5);
+    anchorNow(); // seq 8
+    restoreTo(5);
+    Files.writeString(
+        sinkRoot.resolve(installId.value()).resolve(anchorFile(8)), "garbage");
+    expectFailure("ANCHOR_FORGED");
+  }
+
+  @Test
+  void aNewestAnchorWhoseNameAndSeqDisagreeIsForged() throws Exception {
+    appendEvents(3);
+    anchorNow(); // seq 3
+    Path d = sinkRoot.resolve(installId.value());
+    Files.copy(d.resolve(anchorFile(3)), d.resolve(anchorFile(9)));
+    expectFailure("ANCHOR_FORGED");
+  }
+
+  @Test
+  void bootOnAnUnreadableNewestAnchorFailsOnceWithoutRetry() throws Exception {
+    appendEvents(3);
+    anchorNow();
+    Files.writeString(
+        sinkRoot.resolve(installId.value()).resolve(anchorFile(3)), "garbage");
+    var opened = new java.util.concurrent.atomic.AtomicInteger();
+    BootVerifier.Booted b =
+        BootVerifier.of(new ChainVerifier(runtime(), lockdown, incidents), verifier, lockdown)
+            .boot(() -> { opened.incrementAndGet(); return null; });
+    assertThat(b.outcome().status()).isEqualTo(BootVerifier.Status.FAILED);
+    assertThat(b.outcome().attempts()).isEqualTo(1);
+    assertThat(opened).hasValue(0);
+    assertThat(Files.readAllLines(incidentFile())).hasSize(1);
+  }
+
+  @Test
   void aForgedAnchorIsReportedBeforeAnyChainComparison() throws Exception {
     // Forged and also inconsistent with the chain: forged wins, the statement cannot be trusted.
     appendEvents(2);
@@ -338,7 +380,10 @@ abstract class AnchorVerifyConformanceTest {
     DirectoryAnchorSink late = new DirectoryAnchorSink(gone, installId);
     assertThat(newVerifier(late).verify().status())
         .isEqualTo(AnchorVerification.Status.SINK_UNAVAILABLE);
-    Files.createDirectory(gone); // the disk is mounted, but this install has no anchors there
+    Files.createDirectory(gone); // an empty mount point: still not a provisioned sink
+    assertThat(newVerifier(late).verify().status())
+        .isEqualTo(AnchorVerification.Status.SINK_UNAVAILABLE);
+    DirectoryAnchorSink.provision(gone, installId); // provisioned, nothing published yet
     assertThat(newVerifier(late).verify().status()).isEqualTo(AnchorVerification.Status.NO_ANCHOR);
     expectFailure("ANCHOR_ROLLBACK"); // the real sink still catches it
   }

@@ -286,6 +286,7 @@ abstract class AnchorServiceTest {
     assertThat(anchorRows()).isEqualTo(1);
     assertThat(java.nio.file.Files.exists(folder)).isFalse();
     java.nio.file.Files.createDirectory(folder); // the disk is mounted
+    in.buddyai.assistant.core.audit.anchor.DirectoryAnchorSink.provision(folder, installId);
     assertThat(s.tick()).isEmpty();
     assertThat(new in.buddyai.assistant.core.audit.anchor.DirectoryAnchorSink(folder, installId).latest())
         .contains(a);

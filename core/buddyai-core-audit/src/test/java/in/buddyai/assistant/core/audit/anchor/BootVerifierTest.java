@@ -29,7 +29,7 @@ class BootVerifierTest {
   private BootVerifier verifier(
       Supplier<AnchorVerification> anchor, BootVerifier.ChainStep chain, int attempts) {
     return new BootVerifier(
-        anchor::get, chain, attempts, Duration.ofMillis(100), Duration.ofMillis(350), sleeps::add);
+        anchor::get, chain, attempts, Duration.ofMillis(100), Duration.ofMillis(350), sleeps::add, lockdown);
   }
 
   @Test
@@ -130,6 +130,30 @@ class BootVerifierTest {
   }
 
   @Test
+  void anExceptionWhileLockedDownIsFailedAndNeverRetried() {
+    var calls = new AtomicInteger();
+    BootVerifier v =
+        verifier(
+            () -> {
+              calls.incrementAndGet();
+              lockdown.lockdown(); // the verifier set lockdown, then the incident write threw
+              throw new IllegalStateException("incident log not writable");
+            },
+            a -> CLEAN,
+            5);
+    var opened = new AtomicInteger();
+    var booted = v.boot(() -> {
+      opened.incrementAndGet();
+      return null;
+    });
+    assertThat(booted.outcome().status()).isEqualTo(BootVerifier.Status.FAILED);
+    assertThat(booted.outcome().error()).contains("incident log not writable");
+    assertThat(calls).hasValue(1);
+    assertThat(sleeps).isEmpty();
+    assertThat(opened).hasValue(0);
+  }
+
+  @Test
   void aFailedAnchorStopsBeforeTheChainStep() {
     var chainCalls = new AtomicInteger();
     var failed =
@@ -158,7 +182,8 @@ class BootVerifierTest {
             Duration.ofMillis(1),
             d -> {
               throw new InterruptedException();
-            });
+            },
+            lockdown);
     try {
       assertThat(v.verify().status()).isEqualTo(BootVerifier.Status.INCONCLUSIVE);
       assertThat(Thread.currentThread().isInterrupted()).isTrue();

@@ -7,6 +7,7 @@ import in.buddyai.assistant.common.id.Ulid;
 import in.buddyai.assistant.core.audit.chain.IncidentLog;
 import in.buddyai.assistant.core.audit.spi.AnchorSink;
 import in.buddyai.assistant.core.audit.spi.AnchorSinkUnavailableException;
+import in.buddyai.assistant.core.audit.spi.MalformedAnchorException;
 import in.buddyai.assistant.core.storage.LockdownSwitch;
 import in.buddyai.assistant.core.storage.StorageRuntime;
 import java.security.PublicKey;
@@ -28,7 +29,8 @@ import org.jooq.impl.DSL;
  *
  * <p>An invalid newest anchor is never skipped in favour of an older valid one: that would let a
  * junk file hide a rollback. On failure the verifier sets the {@link LockdownSwitch} and writes the
- * incident, like the chain verifier. An unreachable sink, an empty sink and a database read error
+ * incident, like the chain verifier. A newest anchor that cannot be decoded or whose
+ * name and seq disagree ({@link MalformedAnchorException}) is {@code ANCHOR_FORGED}. An unreachable sink, an empty sink and a database read error
  * are not failures: the first two are reported as such, a read error throws
  * {@link IllegalStateException} (inconclusive: no lockdown, no incident, the caller retries).
  *
@@ -73,6 +75,9 @@ public final class AnchorVerifier {
       return new AnchorVerification(
           AnchorVerification.Status.SINK_UNAVAILABLE, null, null, null, null,
           "anchor sink unavailable: " + e.getMessage(), null);
+    } catch (MalformedAnchorException e) {
+      return fail("ANCHOR_FORGED", null, null, null,
+          "newest anchor in the sink is unreadable or inconsistent: " + e.getMessage());
     }
     if (latest.isEmpty()) {
       return new AnchorVerification(
