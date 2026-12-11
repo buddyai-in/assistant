@@ -258,6 +258,24 @@ Decisions:
 - ChunkIngest indexes `searchText`. If that is blank, it stores and indexes the tokenised content.
 - Any future re-label API must update `memory_chunk_vectors` in the same transaction, with a conformance test. CP-P1-15 must use the 2-argument upsert, which copies labels from the chunk row.
 
+## CP-P1-14 review (2026-12-11)
+
+CHANGES REQUIRED at 8becf45. Inference is correct: 999 tests green rebased on 14b66c0; 5 of 7 numeric mutants killed. Survivors:
+- tokenizer via hub string;
+- tokenizer by path;
+- async running on the caller thread;
+- writer-thread guard defeated by renaming the thread.
+
+Sent back to dev-memory as R1–R6.
+
+Decisions:
+- **DJL offline mode is mandatory.** In DJL 0.41, `HuggingFaceTokenizer.newInstance` calls `Ec2Utils.callHome` (EC2/SageMaker telemetry) and can download the JNI lib from publish.djl.ai unless offline. `create()` fails closed if offline mode or ENGINE_CACHE_DIR is missing. `configureDjlOffline` also sets OPT_OUT_TRACKING. Architect: record this in ADR-006 §5 as a requirement.
+- The writer-thread guard uses core-storage `WriterQueue.inUnitOfWork()` (a static ThreadLocal, set by both the SQLite and pass-through queues), not a thread-name string. Embedding inside any unit of work is refused on both engines.
+- An ArchUnit rule allows only `HuggingFaceTokenizer.newInstance(InputStream, Map)` and `createSession(ByteBuffer)`.
+- The ~1 GB startup peak is accepted for P1. Never re-open the model by path to save memory, because that bypasses the hash check.
+
+Investigation of the earlier FactWriteGate failure (16 failures plus 6 errors once on PG): 4 clean runs; no isolation or ordering bug found. Likely cause is a stale shared ~/.m2 jar or a PG outage under Docker load. If it recurs, keep the surefire XML.
+
 ## Memory migration numbers (2026-12-10)
 
 V1 chunks (CP-P1-08) · V2 knowledge graph (CP-P1-16) · V3 retired · V4 approvals (CP-P1-20) · V5 working state (CP-P1-19) · V6 proposal link + unique fact key (CP-P1-18) · V7 reserved for CP-P1-12 (vec0 metadata columns) · V8 reserved for CP-P1-21 (standing approvals). Flyway runs with outOfOrder=false, so branches must merge in version order.
