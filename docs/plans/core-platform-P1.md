@@ -245,4 +245,4 @@ Build note (2026-12-11): the 100k-record verify budget is 10 s in CI (`CI` env s
 
 ## Memory migration numbers (2026-12-10)
 
-V1 chunks (CP-P1-08) · V2 knowledge graph (CP-P1-16) · V3 retired · V4 approvals (CP-P1-20) · V5 working state (CP-P1-19) · V6 proposal link + unique fact key (CP-P1-18) · V7 reserved for CP-P1-12 (vec0 metadata columns). Flyway runs with outOfOrder=false, so branches must merge in version order.
+V1 chunks (CP-P1-08) · V2 knowledge graph (CP-P1-16) · V3 retired · V4 approvals (CP-P1-20) · V5 working state (CP-P1-19) · V6 proposal link + unique fact key (CP-P1-18) · V7 reserved for CP-P1-12 (vec0 metadata columns) · V8 reserved for CP-P1-21 (standing approvals). Flyway runs with outOfOrder=false, so branches must merge in version order.
