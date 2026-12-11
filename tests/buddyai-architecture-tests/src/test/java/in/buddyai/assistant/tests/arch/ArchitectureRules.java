@@ -412,4 +412,21 @@ public final class ArchitectureRules {
         .because("ADR-007 section 5: only the IntegrityGuard may release the storage lockdown")
         .allowEmptyShould(true);
   }
+
+  /**
+   * CP-P1-30 / ADR-007 section 3: the exported surface of core-audit is {@code core.audit.api}. Any other
+   * class, in a core module or outside core, may reach only that package. core-app wires the
+   * implementation (chain, keys, anchors, spi) and tests exercise it; core-audit itself is exempt.
+   */
+  public static ArchRule rule9AuditInternalsOnlyViaApi(String base) {
+    return noClasses()
+        .that()
+        .resideOutsideOfPackages(base + ".core.audit..", base + ".core.app..", base + ".tests..")
+        .should()
+        .dependOnClassesThat(
+            JavaClass.Predicates.resideInAPackage(base + ".core.audit..")
+                .and(DescribedPredicate.not(JavaClass.Predicates.resideInAPackage(base + ".core.audit.api.."))))
+        .because("ADR-007 section 3: only core.audit.api is exported; chain, keys, crypto, anchor, spi and db are internal")
+        .allowEmptyShould(true);
+  }
 }

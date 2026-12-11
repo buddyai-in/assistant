@@ -323,6 +323,45 @@ abstract class AuditAppendConformanceTest {
     assertThat(rows()).isEmpty();
   }
 
+  /** The cap is on the canonical bytes: exactly 16 KiB is accepted, one more byte is not. */
+  @Test
+  void thePayloadCapIsExactly16KiBOfCanonicalBytes() throws Exception {
+    String overhead = "{\"x\":\"\"}"; // 8 bytes canonical
+    String atCap = "{\"x\":\"" + "a".repeat(AuditEntry.MAX_PAYLOAD_BYTES - overhead.length()) + "\"}";
+    assertThat(atCap.getBytes(StandardCharsets.UTF_8)).hasSize(AuditEntry.MAX_PAYLOAD_BYTES);
+    log.append(entry(atCap));
+    assertThatThrownBy(() -> log.append(entry(atCap.replace("\"}", "a\"}"))))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(rows()).hasSize(1);
+  }
+
+  /** The cap applies after redaction: a large NEVER_LOG value is replaced by a small marker. */
+  @Test
+  void aLargeNeverLogValueIsRedactedBeforeTheCapIsChecked() throws Exception {
+    String big = "{\"secret\":\"" + "s".repeat(20 * 1024) + "\",\"state\":\"ok\"}";
+    log.append(entry(big, SubjectRef.owner(), Set.of("/secret")));
+    assertThat(rows()).hasSize(1);
+    assertThat(rawDatabaseBytes().length).isLessThan(2_000_000);
+  }
+
+  @Test
+  void neverLogReachesNestedObjectAndArrayElements() throws Exception {
+    log.append(
+        entry(
+            "{\"a\":{\"pin\":\"4242\"},\"list\":[\"keep\",\"hide-me\"]}",
+            SubjectRef.owner(),
+            Set.of("/a/pin", "/list/1")));
+    Row r = rows().get(0);
+    byte[] dek = unwrapDek(r.keyId);
+    JsonNode tree =
+        new PayloadCipher(new SecureRandom())
+            .decrypt(dek, new PayloadAad(Ulid.parse(r.eventId), r.type, Ulid.parse(r.keyId), r.seq), r.payload)
+            .toTree();
+    assertThat(tree.toString()).doesNotContain("4242").doesNotContain("hide-me").contains("keep");
+    assertThat(tree.get("a").get("pin").get("redacted").asString()).isEqualTo("NEVER_LOG");
+    assertThat(tree.get("list").get(1).get("hmac").asString()).startsWith("hmac-sha256:");
+  }
+
   @Test
   void aHeadThatDoesNotMatchTheLastRecordIsRefusedAndLocksDown() throws Exception {
     log.append(entry("{\"a\":1}"));

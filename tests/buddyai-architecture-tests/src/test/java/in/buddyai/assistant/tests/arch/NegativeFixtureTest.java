@@ -164,4 +164,21 @@ class NegativeFixtureTest {
     assertThat(evaluate(ArchitectureRules::rule8LockdownReleaseOnlyFromAudit, "r8.good").hasViolation())
         .isFalse();
   }
+
+  // ---- rule 9: audit internals are reachable only through core.audit.api ----
+
+  @Test
+  void rule9RejectsAuditInternalsUsedOutsideAuditAndApp() {
+    EvaluationResult r = evaluate(ArchitectureRules::rule9AuditInternalsOnlyViaApi, "r9.bad");
+    assertThat(r.hasViolation()).isTrue();
+    String d = details(r);
+    assertThat(d).contains("PeeksAtChain").contains("core.audit.chain.ChainThing");
+    assertThat(d).contains("PeeksAtKeys").contains("core.audit.keys.KeyThing");
+  }
+
+  @Test
+  void rule9AcceptsApiUseAuditInternalsAndCoreAppWiring() {
+    assertThat(evaluate(ArchitectureRules::rule9AuditInternalsOnlyViaApi, "r9.good").hasViolation())
+        .isFalse();
+  }
 }
